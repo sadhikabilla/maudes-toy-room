@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Maude's Toy Room</title>
+<title>Maude&#39;s Toy Room</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -558,14 +558,26 @@ collider(24.3, 27.7, -19.7, -16.3, 4.6);
   // rug alpha: draw ellipse only — use the texture's transparent corners
 }
 
-// Orange race track with loop
+// Orange race track: desk ramp, a corkscrew loop and the run-out, all one continuous piece
+const TRACK = (() => {
+  const th = Math.PI / 2 - 0.35, d = new THREE.Vector3(-Math.cos(th), 0, Math.sin(th)), n = new THREE.Vector3(d.z, 0, -d.x);
+  const C = new THREE.Vector3(5.2, 2.45, -4.5), R = 2.2, w = 0.9, up = new THREE.Vector3(0, 1, 0);
+  // the loop shifts sideways a little as it goes round, so the track comes out beside where it went in
+  const at = a => C.clone().addScaledVector(d, R * Math.sin(a)).addScaledVector(up, -R * Math.cos(a)).addScaledVector(n, w * (a / (Math.PI * 2) - 0.5));
+  const E = at(0), X = at(Math.PI * 2);
+  const pts = [[11.5, 10.1, -22.8], [10.5, 7, -19], [8.5, 2, -14], [7, 0.25, -10]].map(p => new THREE.Vector3(...p));
+  pts.push(E.clone().addScaledVector(d, -2), E.clone().addScaledVector(d, -1));
+  for (let i = 0; i <= 36; i++) pts.push(at(i / 36 * Math.PI * 2));
+  pts.push(X.clone().addScaledVector(d, 1), X.clone().addScaledVector(d, 2.5), X.clone().addScaledVector(d, 4), new THREE.Vector3(3.6, 0.25, 1.0));
+  return { curve: new THREE.CatmullRomCurve3(pts, false, 'centripetal'), C, R, d, n, w };
+})();
 {
-  const om = std('#ff8a1f', 0.35);
-  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(11.5, 10.1, -22.8), new THREE.Vector3(10.5, 7, -19), new THREE.Vector3(8.5, 2, -14), new THREE.Vector3(7, 0.25, -10), new THREE.Vector3(5.6, 0.25, -6.5)]);
-  const tube = add(scene, new THREE.TubeGeometry(curve, 60, 0.3, 8), om); tube.scale.y = 1;
-  const loop = add(scene, new THREE.TorusGeometry(2.2, 0.3, 10, 40), om, 5.2, 2.45, -4.5); loop.rotation.y = Math.PI / 2 - 0.35;
-  const exit = new THREE.CatmullRomCurve3([new THREE.Vector3(5.6, 0.25, -4.5), new THREE.Vector3(4.6, 0.25, -1.5), new THREE.Vector3(3.2, 0.25, 1)]);
-  add(scene, new THREE.TubeGeometry(exit, 20, 0.3, 8), om);
+  const om = std('#ff8a1f', 0.35), post = std('#ffb35c', 0.45);
+  add(scene, new THREE.TubeGeometry(TRACK.curve, 420, 0.3, 12), om);
+  for (const t of [0, 1]) add(scene, new THREE.SphereGeometry(0.3, 14, 10), om, ...TRACK.curve.getPoint(t).toArray());
+  // posts holding the ramp up, and a floor clip holding the loop
+  for (const [x, y, z] of [[10.5, 7, -19], [8.5, 2, -14]]) { add(scene, new THREE.CylinderGeometry(0.18, 0.18, y - 0.3, 10), post, x, (y - 0.3) / 2, z); add(scene, new THREE.CylinderGeometry(0.6, 0.6, 0.15, 16), post, x, 0.075, z); }
+  const clip = add(scene, new THREE.BoxGeometry(1.6, 0.12, 3.2), post, TRACK.C.x, 0.06, TRACK.C.z); clip.rotation.y = Math.atan2(TRACK.d.x, TRACK.d.z);
 }
 
 // Floor clutter: blocks, ball, fire-truck style toy car, crayons, rings
@@ -709,20 +721,13 @@ const ROOM_S = 1.35;
 
 /* ============ SOLID RACE TRACK (loop + ramp) ============ */
 {
-  const S = ROOM_S, th = Math.PI / 2 - 0.35;
+  const S = ROOM_S, { C, R, d, n, w } = TRACK;
   // the loop stands upright: block its whole footprint from the floor to its top, so you can't walk or jump through it
-  const u = new THREE.Vector3(Math.cos(th), 0, -Math.sin(th)), c = new THREE.Vector3(5.2, 0, -4.5).multiplyScalar(S), R = 2.5 * S;
-  for (let k = -R; k <= R + 0.01; k += 0.5) { const x = c.x + u.x * k, z = c.z + u.z * k; collider(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 4.95 * S); }
-  // ramp and exit track: solid where they are, but you can walk under the high part or hop over the low part
-  const curves = [
-    [[11.5, 10.1, -22.8], [10.5, 7, -19], [8.5, 2, -14], [7, 0.25, -10], [5.6, 0.25, -6.5]],
-    [[5.6, 0.25, -4.5], [4.6, 0.25, -1.5], [3.2, 0.25, 1]]
-  ];
-  for (const pts of curves) {
-    const cv = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x * S, y * S, z * S)));
-    const n = Math.ceil(cv.getLength() / 0.45);
-    for (let i = 0; i <= n; i++) { const p = cv.getPoint(i / n); collider(p.x - 0.42, p.x + 0.42, p.z - 0.42, p.z + 0.42, p.y + 0.42, Math.max(0, p.y - 0.42)); }
-  }
+  for (let k = -R - 0.3; k <= R + 0.31; k += 0.5) for (const o of [-w / 2, 0, w / 2]) { const x = (C.x + d.x * k + n.x * o) * S, z = (C.z + d.z * k + n.z * o) * S; collider(x - 0.4, x + 0.4, z - 0.4, z + 0.4, (C.y + R + 0.3) * S); }
+  // ramp and run-out: solid where they are, but you can walk under the high part or hop over the low part
+  const cv = TRACK.curve, steps = Math.ceil(cv.getLength() * S / 0.45);
+  for (let i = 0; i <= steps; i++) { const p = cv.getPoint(i / steps).multiplyScalar(S); collider(p.x - 0.42, p.x + 0.42, p.z - 0.42, p.z + 0.42, p.y + 0.42, Math.max(0, p.y - 0.42)); }
+  for (const [x, y, z] of [[10.5, 7, -19], [8.5, 2, -14]]) collider((x - 0.3) * S, (x + 0.3) * S, (z - 0.3) * S, (z + 0.3) * S, y * S);
 }
 
 /* ============ GOLD BUTTONS TO COLLECT ============ */
@@ -757,13 +762,20 @@ const bulbMats = ['#ff5d73', '#ffd23f', '#5ee6c1', '#7ab8ff', '#ff9f43'].map(c =
 
 /* ============ HANGING PLANET MOBILE ============ */
 const mobile = new THREE.Group(); mobile.position.set(0, H, 6); scene.add(mobile);
+const mobileSwings = [];
 {
-  const str = std('#f4efe6', 0.8), wood = std('#b9733a', 0.5);
-  add(mobile, new THREE.CylinderGeometry(0.06, 0.06, 6, 6), str, 0, -3, 0);
-  for (const r of [0, Math.PI / 2]) add(mobile, new THREE.CylinderGeometry(0.12, 0.12, 12, 8), wood, 0, -6, 0).rotation.set(0, r, Math.PI / 2);
+  // a round wooden hoop on one cord; each toy hangs from its own string and sways gently
+  const str = std('#f4efe6', 0.8), wood = std('#b9733a', 0.5), woodLt = std('#e0a463', 0.5);
+  const strGeo = len => new THREE.CylinderGeometry(0.045, 0.045, len, 8);
+  add(mobile, strGeo(5), str, 0, -2.5, 0);
+  add(mobile, new THREE.SphereGeometry(0.35, 16, 12), wood, 0, -5.1, 0);
+  add(mobile, new THREE.TorusGeometry(6, 0.14, 10, 64), wood, 0, -5.4, 0).rotation.x = Math.PI / 2;
+  for (const r of [0, Math.PI / 2]) add(mobile, new THREE.CylinderGeometry(0.1, 0.1, 12, 10), woodLt, 0, -5.4, 0).rotation.set(0, r, Math.PI / 2);
   const hang = (x, z, len, obj) => {
-    add(mobile, new THREE.CylinderGeometry(0.03, 0.03, len, 4), str, x, -6 - len / 2, z);
-    obj.position.set(x, -6 - len, z); mobile.add(obj);
+    const pv = new THREE.Group(); pv.position.set(x, -5.4, z); mobile.add(pv);
+    add(pv, strGeo(len), str, 0, -len / 2, 0);
+    obj.position.set(0, -len, 0); pv.add(obj);
+    mobileSwings.push({ pv, obj, ph: mobileSwings.length * 1.7 });
   };
   const planet = (c, r, ring) => { const g = new THREE.Group(); add(g, new THREE.SphereGeometry(r, 24, 18), std(c, 0.45), 0, -r, 0); if (ring) add(g, new THREE.TorusGeometry(r * 1.6, r * 0.12, 8, 32), std(ring, 0.4), 0, -r, 0).rotation.x = 1.2; return g; };
   hang(6, 0, 3, planet('#ffbe0b', 1.2));
@@ -771,7 +783,7 @@ const mobile = new THREE.Group(); mobile.position.set(0, H, 6); scene.add(mobile
   hang(0, 6, 2.2, planet('#5ec8e6', 1.0));
   const st = new THREE.Group(); const sm = add(st, starGeo, std('#ffd23f', 0.3, { emissive: '#ffb703', emissiveIntensity: 0.6 }), 0, -1.4, 0); sm.scale.setScalar(4);
   hang(0, -6, 3.5, st);
-  const moon = new THREE.Group(); add(moon, new THREE.SphereGeometry(0.8, 20, 14), std('#f4f1de', 0.8), 0, -0.8, 0); hang(4, 4, 5.5, moon);
+  const moon = new THREE.Group(); add(moon, new THREE.SphereGeometry(0.8, 20, 14), std('#f4f1de', 0.8), 0, -0.8, 0); hang(0, 0, 6.5, moon);
 }
 
 /* ============ TOY TRAIN AROUND THE RUG ============ */
@@ -813,6 +825,12 @@ function buildWagon(color, cargo) {
 }
 const train = { t: 0, cars: [buildEngine(), buildWagon('#2a9d8f', [['#e63946', -0.4, -0.2], ['#ffbe0b', 0.35, 0.15, 'ball']]), buildWagon('#8d5fd3', [['#ff7eb6', -0.35, 0.1, 'ball'], ['#3fa7d6', 0.4, -0.15]])], puffs: [], puffTimer: 0 };
 train.cars.forEach(c => scene.add(c));
+// couplings: a hitch knob on each car end, and a bar linking each car to the next
+const hitchMat = std('#3a3a40', 0.4, { metalness: 0.5 }), hitches = [];
+const hitchX = (i, front) => front ? 1.0 : (i === 0 ? -1.25 : -1.0);
+train.cars.forEach((c, i) => { if (i) add(c, new THREE.SphereGeometry(0.12, 10, 8), hitchMat, hitchX(i, true), 0.7, 0); add(c, new THREE.SphereGeometry(0.12, 10, 8), hitchMat, hitchX(i, false), 0.7, 0); });
+for (let i = 1; i < train.cars.length; i++) hitches.push(add(scene, new THREE.CylinderGeometry(0.07, 0.07, 1, 8), hitchMat));
+const hA = new THREE.Vector3(), hB = new THREE.Vector3(), yUp = new THREE.Vector3(0, 1, 0);
 for (let i = 0; i < 14; i++) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 10), new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0, roughness: 1, depthWrite: false }));
   scene.add(m); train.puffs.push({ m, life: 0 });
@@ -827,8 +845,13 @@ function toast(msg) { toastEl.textContent = msg; toastEl.classList.add('show'); 
 function updateExtras(dt, time, P) {
   // twinkling fairy lights
   bulbMats.forEach((m, i) => m.emissiveIntensity = NIGHT.bulb * (0.7 + 0.7 * (0.5 + 0.5 * Math.sin(time * 2.2 + i * 1.7))));
-  mobile.rotation.y += dt * 0.15;
-  mobile.children.forEach((c, i) => { if (c.isGroup) c.rotation.y += dt * (0.4 + i * 0.1); });
+  // slow, calm turn with a soft sway (no fast spinning)
+  mobile.rotation.y += dt * 0.12;
+  for (const s of mobileSwings) {
+    s.pv.rotation.x = Math.sin(time * 0.9 + s.ph) * 0.05;
+    s.pv.rotation.z = Math.cos(time * 0.7 + s.ph) * 0.05;
+    s.obj.rotation.y += dt * 0.25;
+  }
   // train
   train.t += dt * 0.16;
   train.cars.forEach((c, i) => {
@@ -837,6 +860,14 @@ function updateExtras(dt, time, P) {
     // nudge her out of the way so the train never runs her over
     const dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz);
     if (P.y < 2 && d < 1.6 && d > 1e-4) { P.x = p.x + dx / d * 1.6; P.z = p.z + dz / d * 1.6; }
+  });
+  hitches.forEach((m, i) => {
+    const a = train.cars[i], b = train.cars[i + 1];
+    a.updateMatrixWorld(); b.updateMatrixWorld();
+    a.localToWorld(hA.set(hitchX(i, false), 0.7, 0)); b.localToWorld(hB.set(hitchX(i + 1, true), 0.7, 0));
+    m.position.copy(hA).add(hB).multiplyScalar(0.5);
+    m.scale.set(1, Math.max(0.01, hA.distanceTo(hB)), 1);
+    m.quaternion.setFromUnitVectors(yUp, hB.sub(hA).normalize());
   });
   train.puffTimer -= dt;
   if (train.puffTimer <= 0) {
@@ -1440,7 +1471,14 @@ const glowMat = std('#f1f6d8', 0.6, { emissive: '#c8ff8a', emissiveIntensity: 0.
 {
   const r = rng(77), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
   const spots = [];
-  for (let i = 0; i < 70; i++) spots.push([(r() - .5) * (W * 2 - 4), H - 0.08, (r() - .5) * (W * 2 - 4), Math.PI / 2, 0, r() * 6.28, 1.4 + r() * 2.2]); // ceiling
+  // ceiling stars, spaced out so none overlap each other or the moon
+  const moonAt = [-12, 14, 3.6];
+  for (let tries = 0; spots.length < 70 && tries < 5000; tries++) {
+    const sc = 1.4 + r() * 2.2, x = (r() - .5) * (W * 2 - 6), z = (r() - .5) * (W * 2 - 6), rad = sc * 0.4;
+    if (Math.hypot(x - moonAt[0], z - moonAt[1]) < moonAt[2] + rad + 0.5) continue;
+    if (spots.some(s => Math.hypot(x - s[0], z - s[2]) < rad + s[6] * 0.4 + 0.6)) continue;
+    spots.push([x, H - 0.08, z, Math.PI / 2, 0, r() * 6.28, sc]);
+  }
   const im = new THREE.InstancedMesh(starGeo, glowMat, spots.length);
   spots.forEach(([x, y, z, rx, ry, rz, sc], i) => { e.set(rx, ry, rz, 'YXZ'); q.setFromEuler(e); m.compose(p.set(x, y, z), q, s.set(sc, sc, 0.3)); im.setMatrixAt(i, m); });
   scene.add(im);
@@ -1505,32 +1543,106 @@ const xmas = { lights: [] };
   add(T, new THREE.CylinderGeometry(2.2, 1.7, 2.2, 28), std('#c8283a', 0.45), 0, 1.1, 0);
   add(T, new THREE.TorusGeometry(2.2, 0.15, 8, 32), std('#ffd23f', 0.3, { metalness: 0.4 }), 0, 2.2, 0).rotation.x = Math.PI / 2;
   add(T, new THREE.CylinderGeometry(0.6, 0.7, 2, 14), std('#6b3f1f', 0.8), 0, 3, 0);
-  // five layers of soft branches
-  const green = std('#2f8a4a', 0.75), green2 = std('#277a40', 0.75);
+  // tree skirt: red felt with a white scalloped edge and snowflakes
+  const skirtTex = canvasTex(512, 512, (g, w) => {
+    const cx = w / 2, N = 18;
+    const scal = (R, col) => { g.fillStyle = col; g.beginPath(); for (let i = 0; i <= 360; i++) { const a = i / 360 * Math.PI * 2, rr = R - 12 + 12 * Math.abs(Math.cos(a * N / 2)); g.lineTo(cx + Math.cos(a) * rr, cx + Math.sin(a) * rr); } g.fill(); };
+    scal(cx - 4, '#ffffff'); scal(cx - 26, '#b81d2e');
+    g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.lineCap = 'round';
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, x = cx + Math.cos(a) * 175, y = cx + Math.sin(a) * 175; for (let j = 0; j < 3; j++) { const b = j / 3 * Math.PI; g.beginPath(); g.moveTo(x - Math.cos(b) * 15, y - Math.sin(b) * 15); g.lineTo(x + Math.cos(b) * 15, y + Math.sin(b) * 15); g.stroke(); } }
+  });
+  const skirt = add(T, new THREE.CircleGeometry(6.6, 72), std('#ffffff', 0.95, { map: skirtTex, alphaTest: 0.5 }), 0, 0.04, 0);
+  skirt.rotation.x = -Math.PI / 2; skirt.castShadow = false;
+  // five tiers: a solid core cone, then lots of drooping branch tips for a full, bushy look
+  const UP = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), col = new THREE.Color();
+  const green = std('#2f8a4a', 0.8), green2 = std('#277a40', 0.8);
   const layers = [[5.2, 4.2, 3.4], [4.4, 4, 6.0], [3.6, 3.6, 8.4], [2.7, 3.2, 10.6], [1.8, 2.8, 12.6]];
-  layers.forEach(([rad, h, y], i) => add(T, new THREE.ConeGeometry(rad, h, 28, 1), i % 2 ? green2 : green, 0, y + h / 2 - 0.6, 0));
-  // ornaments and twinkling lights scattered over each layer's surface
-  const cols = ['#e2412e', '#ffd23f', '#3c8ae0', '#ff7eb6', '#c0c6d4', '#8d5fd3'];
+  layers.forEach(([rad, h, y], i) => add(T, new THREE.ConeGeometry(rad * 0.92, h, 32, 1), i % 2 ? green2 : green, 0, y + h / 2 - 0.6, 0));
+  const tips = [];
+  layers.forEach(([rad, h, y]) => {
+    const bot = y - 0.6;
+    for (const [frac, k, len, droop] of [[0, 7.5, 1.8, 0.45], [0.38, 6, 1.4, 0.6], [0.7, 5, 1.0, 0.75]]) {
+      const ring = rad * (1 - frac), n = Math.max(5, Math.round(ring * k));
+      for (let i = 0; i < n; i++) {
+        const a = (i + r() * 0.5) / n * Math.PI * 2 + frac * 3, rr = ring * 0.82, dr = droop + (r() - 0.5) * 0.2;
+        const dir = new THREE.Vector3(Math.cos(a) * Math.cos(dr), -Math.sin(dr) + 0.1, Math.sin(a) * Math.cos(dr)).normalize();
+        tips.push({ pos: new THREE.Vector3(Math.cos(a) * rr, bot + h * frac + 0.15, Math.sin(a) * rr), dir, len: len * (0.85 + r() * 0.3) });
+      }
+    }
+  });
+  const tipGeo = new THREE.ConeGeometry(0.42, 1, 7); tipGeo.translate(0, 0.5, 0);
+  const tipMesh = new THREE.InstancedMesh(tipGeo, std('#ffffff', 0.8), tips.length);
+  const snowMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 10, 8), std('#ffffff', 0.9), tips.length);
+  const shades = ['#2f8a4a', '#277a40', '#3a9a55', '#22703a', '#35914f'];
+  let ns = 0;
+  tips.forEach((t, i) => {
+    q.setFromUnitVectors(UP, t.dir); m4.compose(t.pos, q, sc.set(1, t.len, 1)); tipMesh.setMatrixAt(i, m4);
+    tipMesh.setColorAt(i, col.set(shades[i % shades.length]));
+    if (r() < 0.22) { const p = t.pos.clone().addScaledVector(t.dir, t.len * 0.55); p.y += 0.16; m4.compose(p, q.identity(), sc.set(1, 0.45, 1)); snowMesh.setMatrixAt(ns++, m4); }
+  });
+  snowMesh.count = ns; tipMesh.castShadow = tipMesh.receiveShadow = true; snowMesh.castShadow = true; T.add(tipMesh, snowMesh);
+  const surf = (rad, h, bot, Y) => rad * 0.92 * (1 - (Y - bot) / h);
+  // draped garlands: gold tinsel and red beads swagging round the tiers
+  const gold = std('#ffd23f', 0.25, { metalness: 0.75, emissive: '#7a5a00', emissiveIntensity: 0.2 });
+  const beadPts = [];
+  layers.slice(0, 4).forEach(([rad, h, y], li) => {
+    const bot = y - 0.6, N = Math.max(5, Math.round(rad * 1.6)), pts = [];
+    for (let i = 0; i < 96; i++) {
+      const a = i / 96 * Math.PI * 2 + li, Y = bot + h * 0.32 - Math.pow(Math.sin((a - li) * N / 2), 2) * 0.55;
+      const R = surf(rad, h, bot, Y) + 0.55;
+      pts.push(new THREE.Vector3(Math.cos(a) * R, Y, Math.sin(a) * R));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts, true);
+    if (li % 2 === 0) add(T, new THREE.TubeGeometry(curve, 240, 0.09, 6, true), gold);
+    else for (let i = 0; i < 110; i++) beadPts.push(curve.getPoint(i / 110));
+  });
+  const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 8, 6), std('#d4202f', 0.2, { metalness: 0.3 }), beadPts.length);
+  beadPts.forEach((p, i) => beads.setMatrixAt(i, m4.makeTranslation(p.x, p.y, p.z))); beads.castShadow = true; T.add(beads);
+  // ornaments with little gold caps and hooks; some are tall, some have a gold band, some are stars
+  const cols = ['#e2412e', '#ffd23f', '#3c8ae0', '#ff7eb6', '#c0c6d4', '#8d5fd3', '#2fb7a8'];
   const lightCols = ['#ffe08a', '#ff6b6b', '#7fd0ff', '#9dff9a', '#ffb3ec'];
+  const capMat = std('#e8c25a', 0.3, { metalness: 0.8 });
   layers.forEach(([rad, h, y], li) => {
-    const n = Math.round(rad * 3.2);
+    const n = Math.round(rad * 3.4), bot = y - 0.6;
     for (let i = 0; i < n; i++) {
-      const a = r() * Math.PI * 2, t = 0.25 + r() * 0.7, rr = rad * (1 - t) + 0.12, yy = y - 0.6 + h * t;
-      add(T, new THREE.SphereGeometry(0.28 + r() * 0.12, 16, 12), std(cols[(i + li) % cols.length], 0.25, { metalness: 0.35 }), Math.cos(a) * rr, yy - 0.25, Math.sin(a) * rr);
+      const a = r() * Math.PI * 2, t = 0.2 + r() * 0.65, yy = bot + h * t, rr = surf(rad, h, bot, yy) + 0.55, s = 0.26 + r() * 0.12, c = cols[(i + li) % cols.length];
+      const o = new THREE.Group(); o.position.set(Math.cos(a) * rr, yy - 0.2, Math.sin(a) * rr); T.add(o);
+      if (i % 6 === 5) { const st = add(o, starGeo, std(c, 0.25, { metalness: 0.5 }), 0, -s * 1.1, 0); st.scale.setScalar(s * 2.4); st.rotation.y = -a + Math.PI / 2; }
+      else {
+        const tall = i % 3 === 0, b = add(o, new THREE.SphereGeometry(s, 20, 14), std(c, 0.15, { metalness: 0.45 }), 0, -s * (tall ? 1.25 : 1), 0);
+        if (tall) b.scale.set(0.82, 1.25, 0.82);
+        else if (i % 4 === 1) add(o, new THREE.TorusGeometry(s * 1.01, s * 0.12, 8, 24), gold, 0, -s, 0).rotation.x = Math.PI / 2;
+      }
+      add(o, new THREE.CylinderGeometry(s * 0.28, s * 0.28, s * 0.25, 10), capMat, 0, 0, 0);
+      add(o, new THREE.TorusGeometry(s * 0.14, s * 0.04, 6, 10), capMat, 0, s * 0.2, 0);
     }
     for (let i = 0; i < n * 2; i++) {
-      const a = (i / (n * 2)) * Math.PI * 2 + li, t = 0.15 + ((i * 0.37) % 0.75), rr = rad * (1 - t) + 0.08, yy = y - 0.6 + h * t;
+      const a = (i / (n * 2)) * Math.PI * 2 + li, t = 0.15 + ((i * 0.37) % 0.75), yy = y - 0.6 + h * t, rr = surf(rad, h, y - 0.6, yy) + 0.5;
       const c = lightCols[i % lightCols.length];
       const m = std(c, 0.3, { emissive: c, emissiveIntensity: 1 });
       add(T, new THREE.SphereGeometry(0.13, 10, 8), m, Math.cos(a) * rr, yy, Math.sin(a) * rr).castShadow = false;
       xmas.lights.push(m);
     }
   });
-  // gold star on top
+  // candy canes hooked over the branches
+  const caneTex = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = '#d4202f'; for (let i = -2; i < 10; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32 + 14, 0); g.lineTo(i * 32 + 38, h); g.lineTo(i * 32 + 24, h); g.fill(); } }, [3, 1]);
+  const caneGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -1.3, 0], [0, -0.3, 0], [0.05, 0.05, 0], [0.25, 0.22, 0], [0.48, 0.12, 0], [0.55, -0.12, 0]].map(p => new THREE.Vector3(...p))), 40, 0.07, 8);
+  const caneMat = std('#ffffff', 0.35, { map: caneTex });
+  layers.slice(0, 4).forEach(([rad, h, y]) => {
+    for (let k = 0; k < 2; k++) {
+      const a = r() * Math.PI * 2, bot = y - 0.6, yy = bot + h * (0.35 + r() * 0.3), rr = surf(rad, h, bot, yy) + 0.6;
+      const cn = add(T, caneGeo, caneMat, Math.cos(a) * rr, yy, Math.sin(a) * rr); cn.rotation.y = -a;
+    }
+  });
+  // gold finial and star on top, with a soft glowing halo
+  add(T, new THREE.CylinderGeometry(0.12, 0.2, 1.2, 10), capMat, 0, 15, 0);
+  const haloTex = canvasTex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,236,160,0.9)'); gr.addColorStop(0.35, 'rgba(255,210,90,0.35)'); gr.addColorStop(1, 'rgba(255,200,80,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+  xmas.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.45 }));
+  xmas.halo.scale.setScalar(5.5); xmas.halo.position.set(0, 16.2, 0); T.add(xmas.halo);
   const topStar = new THREE.Mesh(new THREE.ExtrudeGeometry(starShape(1.1, 0.45), { depth: 0.3, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 2 }), std('#ffd23f', 0.25, { metalness: 0.5, emissive: '#ffc93c', emissiveIntensity: 0.6 }));
   topStar.position.set(0, 16.2, -0.15); T.add(topStar); xmas.star = topStar;
   // presents under the tree
-  for (const [x, z, w, h, c, rib] of [[3.6, 2.4, 1.8, 1.4, '#3c8ae0', '#ffd23f'], [-3.4, 2.8, 1.5, 1.2, '#e2412e', '#ffffff'], [1.2, 4.0, 1.3, 1.0, '#ffd23f', '#e2412e'], [-1.6, 4.3, 1.6, 1.6, '#2fb7a8', '#ff7eb6'], [4.4, -1.0, 1.4, 1.1, '#ff7eb6', '#3c8ae0']]) {
+  for (const [x, z, w, h, c, rib] of [[3.6, 2.4, 1.8, 1.4, '#3c8ae0', '#ffd23f'], [-3.4, 2.8, 1.5, 1.2, '#e2412e', '#ffffff'], [1.2, 4.0, 1.3, 1.0, '#ffd23f', '#e2412e'], [-1.6, 4.3, 1.6, 1.6, '#2fb7a8', '#ff7eb6'], [4.4, -1.0, 1.4, 1.1, '#ff7eb6', '#3c8ae0'], [-4.2, -0.6, 1.2, 0.9, '#8d5fd3', '#ffd23f'], [2.6, -3.4, 1.7, 1.3, '#e2412e', '#2fb7a8']]) {
     const p = new THREE.Group(); p.position.set(x, 0, z); p.rotation.y = r() * 1.2; T.add(p);
     const rm = std(rib, 0.35);
     add(p, new RoundedBoxGeometry(w, h, w, 2, 0.08), std(c, 0.5), 0, h / 2, 0);
@@ -1540,7 +1652,7 @@ const xmas = { lights: [] };
   }
   // warm glow from the lights (brighter at night)
   xmas.glow = new THREE.PointLight("#ffcf8a", 0, 16, 2); xmas.glow.position.set(-22, 8, 25); scene.add(xmas.glow);
-  collider(-27.5, -16.5, 24.5, 35.5, 30);
+  collider(-28.2, -15.8, 23.8, 36.2, 30);
 }
 function updateTree(time) {
   const k = NIGHT.on ? 2.6 : 1.1;
@@ -1548,6 +1660,7 @@ function updateTree(time) {
   xmas.star.rotation.y = Math.sin(time * 0.8) * 0.4;
   xmas.star.material.emissiveIntensity = NIGHT.on ? 1.6 + Math.sin(time * 2) * 0.3 : 0.6;
   xmas.glow.intensity = NIGHT.on ? 35 : 0;
+  xmas.halo.material.opacity = NIGHT.on ? 0.85 + Math.sin(time * 2) * 0.1 : 0.4;
 }
 
 /* ============ GIFT (appears after all 5 stars) ============ */
