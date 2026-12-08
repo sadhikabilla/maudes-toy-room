@@ -2008,8 +2008,8 @@ const xmas = { lights: [] };
   layers.forEach(([rad, h, y], li) => {
     const n = Math.round(rad * 3.4), bot = y - 0.6;
     for (let i = 0; i < n; i++) {
-      const spot = hangSpot(li, 0.95); if (!spot) continue;
-      const a = spot.a, s = 0.26 + r() * 0.12, c = cols[(i + li) % cols.length];
+      const spot = hangSpot(li, 0.75); if (!spot) continue;
+      const a = spot.a, s = 0.16 + r() * 0.07, c = cols[(i + li) % cols.length];
       const o = new THREE.Group(); o.position.set(spot.p.x, spot.p.y - 0.12, spot.p.z); T.add(o);
       if (i % 6 === 5) { const st = add(o, starGeo, std(c, 0.25, { metalness: 0.5 }), 0, -s * 1.1, 0); st.scale.setScalar(s * 2.4); st.rotation.y = -a + Math.PI / 2; }
       else {
