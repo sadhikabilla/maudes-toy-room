@@ -262,12 +262,40 @@ function musicTick() {
   const c = SND.ctx; if (!c) return;
   if (!SND.mus || c.state !== 'running') { SND.nextNote = c.currentTime + 0.1; return; }
   if (SND.nextNote < c.currentTime) SND.nextNote = c.currentTime + 0.05;
+  if (XMAS.on) return xmasTick(c);
   while (SND.nextNote < c.currentTime + 0.4) {
     const bar = SND.noteIdx, w = SND.nextNote - c.currentTime, [root, a, b] = PROG[bar];
     felt(NF(root), w, 0.09, BEAT * 2.8);
     for (const k of [1, 2]) { felt(NF(a), w + k * BEAT, 0.035, BEAT * 0.9); felt(NF(b), w + k * BEAT, 0.035, BEAT * 0.9); }
     MELODY[bar].forEach(([o, s, d]) => chime(NF(s), w + o * BEAT, 0.12, Math.max(1.2, d * BEAT * 2)));
     SND.nextNote += 3 * BEAT; SND.noteIdx = (bar + 1) % 8;
+  }
+}
+// Christmas mode music: Jingle Bells (a public-domain tune) on the music box, with felt piano and soft sleigh bells
+const JB = 'E1 E1 E2 E1 E1 E2 E1 G1 C1.5 D.5 E4 F1 F1 F1.5 F.5 F1 E1 E1 E.5 E.5 E1 D1 D1 E1 D2 G2 E1 E1 E2 E1 E1 E2 E1 G1 C1.5 D.5 E4 F1 F1 F1.5 F.5 F1 E1 E1 E.5 E.5 G1 G1 F1 D1 C4 R4'.split(' ').map(s => [s[0], parseFloat(s.slice(1))]);
+const JB_BARS = 'CCCCFCGGCCCCFCGCC', JB_F = { C: 3, D: 5, E: 7, F: 8, G: 10 }, JB_CH = { C: [-21, -9, -5], F: [-16, -12, -9], G: [-14, -10, -7] };
+const JB_NOTES = [];
+{ let t = 0; for (const [n, b] of JB) { const bar = Math.floor(t / 4 + 1e-6); (JB_NOTES[bar] = JB_NOTES[bar] || []).push([t - bar * 4, n, b]); t += b; } }
+function jingle(when) {
+  const c = SND.ctx; if (!c || !SND.mus) return;
+  const t = c.currentTime + when;
+  for (const f of [2637, 3136, 3520]) {
+    const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f * (1 + (Math.random() - 0.5) * 0.02);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.016, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    o.connect(g); g.connect(SND.music); o.start(t); o.stop(t + 0.2);
+  }
+}
+function xmasTick(c) {
+  const B = 0.36;
+  while (SND.nextNote < c.currentTime + 0.3) {
+    const bar = SND.noteIdx % JB_NOTES.length, w = SND.nextNote - c.currentTime, ch = JB_CH[JB_BARS[bar]];
+    for (let k = 0; k < 4; k++) {
+      const at = w + k * B;
+      if (k % 2 === 0) felt(NF(ch[0]), at, 0.09, B * 1.8);
+      else { felt(NF(ch[1]), at, 0.035, B * 0.8); felt(NF(ch[2]), at, 0.035, B * 0.8); jingle(at); }
+    }
+    for (const [o, n, d] of JB_NOTES[bar]) if (n !== 'R') chime(NF(JB_F[n]), w + o * B, 0.12, Math.max(0.9, d * B * 2));
+    SND.nextNote += 4 * B; SND.noteIdx = (bar + 1) % JB_NOTES.length;
   }
 }
 function updateSoundBtns() {
@@ -787,10 +815,11 @@ const PA = {
     ring(true);
   }
 };
+const POSTERS = [];
 // posters are painted at 3x resolution so they look crisp; framed ones sit in a picture frame off the wall
 function poster(w, h, draw, pos, rotY, frame) {
   const S = 3, tex = canvasTex(Math.round(w * 40 * S), Math.round(h * 40 * S), (g, cw, ch) => { g.scale(S, S); draw(g, cw / S, ch / S); });
-  const grp = new THREE.Group(); grp.position.set(...pos); grp.rotation.y = rotY; scene.add(grp);
+  const grp = new THREE.Group(); grp.position.set(...pos); grp.rotation.y = rotY; scene.add(grp); POSTERS.push({ grp, w, h, frame: !!frame });
   const m = add(grp, new THREE.PlaneGeometry(w, h), std('#ffffff', frame ? 0.4 : 0.7, { map: tex }), 0, 0, frame ? 0.12 : 0);
   m.castShadow = false;
   if (frame) {
@@ -1042,6 +1071,10 @@ const ROOM_S = 1.35;
   for (const [x, y, z] of [[10.5, 7, -19], [9, 2.5, -15]]) collider((x - 0.3) * S, (x + 0.3) * S, (z - 0.3) * S, (z + 0.3) * S, y * S);
 }
 
+// Christmas mode lives in this group; it stays hidden until every gold button is found
+const XMAS = { on: false, group: new THREE.Group(), extras: [] };
+XMAS.group.visible = false; scene.add(XMAS.group);
+
 /* ============ GOLD BUTTONS TO COLLECT ============ */
 const btnMat = std('#ffd23f', 0.25, { metalness: 0.7, emissive: '#ffb703', emissiveIntensity: 0.45 }), holeMat = std('#a06d0c', 0.4);
 const BUTTONS = [[-31.5, 9.9, -16], [-31.7, 11.6, -33], [-22, 8.2, -9], [23.5, 1.2, -32.5], [-38, 1.2, 24], [30, 1.2, 38]].map(([x, y, z]) => {
@@ -1236,7 +1269,8 @@ function updateExtras(dt, time, P) {
       if (Math.hypot(P.x - b.g.position.x, P.y + 0.9 - b.g.position.y, P.z - b.g.position.z) < 1.6) {
         b.got = true; b.g.visible = false; sfx.button();
         const left = BUTTONS.filter(x => !x.got).length;
-        toast(left ? `Gold button found! ${left} more hidden around the room.` : 'You found every gold button! Amazing!');
+        if (!left) enableXmas();
+        toast(left ? `Gold button found! ${left} more hidden around the room.` : 'You found every gold button! The room has turned into a Christmas wonderland!');
       }
     }
     if (b.got) got++;
@@ -1881,7 +1915,7 @@ const glowMat = std('#f1f6d8', 0.6, { emissive: '#c8ff8a', emissiveIntensity: 0.
   }
   const im = new THREE.InstancedMesh(starGeo, glowMat, spots.length);
   spots.forEach(([x, y, z, rx, ry, rz, sc], i) => { e.set(rx, ry, rz, 'YXZ'); q.setFromEuler(e); m.compose(p.set(x, y, z), q, s.set(sc, sc, 0.3)); im.setMatrixAt(i, m); });
-  scene.add(im);
+  scene.add(im); NIGHT.stars = im; NIGHT.starSpots = spots;
   // a big glowing crescent moon on the ceiling
   const moon = new THREE.Shape(), ia = Math.atan2(3, -1.5); // outer arc on the left, inner arc cuts the crescent
   moon.absarc(0, 0, 3, Math.PI / 2, Math.PI * 1.5, false); moon.absarc(1.5, 0, Math.hypot(1.5, 3), Math.PI * 2 - ia, ia, true);
@@ -1906,6 +1940,7 @@ const THEMES = {
 function applyTheme(night) {
   const T = THEMES[night ? 'night' : 'day'];
   for (const m of planetGlow.mats) m.emissiveIntensity = night ? 0.6 : 0;
+  xmasGlow();
   for (const h of planetGlow.halos) h.material.opacity = night ? 0.6 : 0;
   if (planetGlow.sun) { planetGlow.sun.emissiveIntensity = night ? 1.8 : 0.8; planetGlow.sunHalo.material.opacity = night ? 0.85 : 0.25; }
   NIGHT.on = night;
@@ -2078,6 +2113,100 @@ function updateTree(time) {
   xmas.halo.material.opacity = NIGHT.on ? 0.85 + Math.sin(time * 2) * 0.1 : 0.4;
 }
 
+/* ============ CHRISTMAS MODE (unlocked by finding every gold button) ============ */
+{
+  const red = new THREE.MeshPhysicalMaterial({ color: '#d4202f', roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 });
+  const gold = std('#ffd23f', 0.3, { metalness: 0.6 });
+  const makeBow = (sz, mat = red) => {
+    const b = new THREE.Group();
+    for (const s of [-1, 1]) {
+      const loop = add(b, new THREE.TorusGeometry(0.42, 0.13, 10, 24), mat, s * 0.42, 0.05, 0); loop.scale.set(1, 0.62, 0.55); loop.rotation.z = s * 0.35;
+      const tail = add(b, new THREE.BoxGeometry(0.2, 0.9, 0.06), mat, s * 0.22, -0.5, 0); tail.rotation.z = s * 0.35;
+    }
+    add(b, new THREE.SphereGeometry(0.2, 14, 10), mat).scale.set(1, 0.85, 0.7);
+    b.scale.setScalar(sz); return b;
+  };
+  // every poster gets wrapped like a present: red ribbon both ways and a big bow
+  for (const p of POSTERS) {
+    const w = new THREE.Group(); w.visible = false; p.grp.add(w); XMAS.extras.push(w);
+    const z = p.frame ? 0.27 : 0.07;
+    add(w, new THREE.BoxGeometry(0.45, p.h + (p.frame ? 0.7 : 0.05), 0.05), red, 0, 0, z);
+    add(w, new THREE.BoxGeometry(p.w + (p.frame ? 0.7 : 0.05), 0.45, 0.05), red, 0, 0, z);
+    const bow = makeBow(Math.min(p.w, p.h) * 0.22); bow.position.set(0, 0.15, z + 0.12); w.add(bow);
+  }
+  // a big evergreen wreath with berries and a bow, above the bookshelf
+  {
+    const wr = new THREE.Group(); wr.position.set(W - 0.35, 29, -6.75); wr.rotation.y = -Math.PI / 2; XMAS.group.add(wr);
+    const greens = [std('#2f8a4a', 0.8), std('#246f3b', 0.8), std('#3a9a55', 0.8)], r = rng(83);
+    add(wr, new THREE.TorusGeometry(2.3, 0.55, 12, 40), greens[1]);
+    for (let i = 0; i < 80; i++) {
+      const a = r() * Math.PI * 2, rr = 2.3 + (r() - 0.5) * 0.9;
+      const n = add(wr, new THREE.ConeGeometry(0.22, 0.9, 6), greens[i % 3], Math.cos(a) * rr, Math.sin(a) * rr, (r() - 0.3) * 0.5);
+      n.rotation.z = a + (r() - 0.5) * 1.2 - Math.PI / 2; n.rotation.x = (r() - 0.5) * 0.8;
+    }
+    for (let i = 0; i < 18; i++) { const a = r() * Math.PI * 2, rr = 2.3 + (r() - 0.5) * 0.8; add(wr, new THREE.SphereGeometry(0.14, 10, 8), red, Math.cos(a) * rr, Math.sin(a) * rr, 0.5); }
+    const bow = makeBow(1.3); bow.position.set(0, -2.4, 0.6); wr.add(bow);
+  }
+  // stockings hanging from the foot of the bed
+  ['#d4202f', '#2f8a4a', '#d4202f'].forEach((col, i) => {
+    const st = new THREE.Group(); st.position.set(-35.5 + i * 3.8, 11.7, -6.1); XMAS.group.add(st);
+    const m = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.85, sheen: 1, sheenColor: new THREE.Color('#ffffff') });
+    add(st, new THREE.CapsuleGeometry(0.5, 1.6, 6, 16), m, 0, -1.3, 0);
+    const foot = add(st, new THREE.CapsuleGeometry(0.5, 0.9, 6, 16), m, 0.45, -2.25, 0); foot.rotation.z = Math.PI / 2;
+    add(st, new THREE.CylinderGeometry(0.62, 0.62, 0.55, 20), std('#ffffff', 0.95), 0, -0.2, 0);
+    add(st, new THREE.TorusGeometry(0.12, 0.04, 6, 12), gold, 0, 0.18, 0);
+  });
+  // red bows where the fairy-light strings meet
+  {
+    const y = H - 3, e = W - 0.4;
+    for (let i = 1; i <= 3; i++) {
+      const s = -W + i * W / 2;
+      for (const [x, z, ry] of [[s, -e, 0], [e, s, -Math.PI / 2], [-e, s, Math.PI / 2]]) { const b = makeBow(1.1); b.position.set(x, y, z); b.rotation.y = ry; XMAS.group.add(b); }
+    }
+  }
+  // the glow-in-the-dark ceiling stars become red, green and gold
+  if (NIGHT.starSpots) {
+    XMAS.starMats = ['#ff3b3b', '#2ee06a', '#ffd23f'].map(c => std(c, 0.5, { emissive: c, emissiveIntensity: 0.6 }));
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), sc = new THREE.Vector3(), p3 = new THREE.Vector3(), groups = [[], [], []];
+    NIGHT.starSpots.forEach((sp, i) => groups[i % 3].push(sp));
+    groups.forEach((list, k) => {
+      const im = new THREE.InstancedMesh(starGeo, XMAS.starMats[k], list.length);
+      list.forEach(([x, y, z, rx, ry, rz, s], i) => { e3.set(rx, ry, rz, 'YXZ'); q.setFromEuler(e3); m4.compose(p3.set(x, y, z), q, sc.set(s, s, 0.3)); im.setMatrixAt(i, m4); });
+      XMAS.group.add(im);
+    });
+  }
+  // gentle snow drifting down through the room
+  {
+    const N = 700, pos = new Float32Array(N * 3), r = rng(97);
+    for (let i = 0; i < N; i++) pos.set([(r() - 0.5) * W * 1.9, r() * H, (r() - 0.5) * W * 1.9], i * 3);
+    const flake = canvasTex(32, 32, g => { const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    XMAS.snow = new THREE.Points(geo, new THREE.PointsMaterial({ map: flake, size: 0.35, transparent: true, depthWrite: false }));
+    XMAS.snow.frustumCulled = false; XMAS.group.add(XMAS.snow);
+    XMAS.seed = Array.from({ length: N }, () => r() * 6.28);
+  }
+}
+function xmasGlow() { if (XMAS.starMats) for (const m of XMAS.starMats) m.emissiveIntensity = NIGHT.on ? 1.8 : 0.6; }
+function enableXmas() {
+  if (XMAS.on) return;
+  XMAS.on = true; XMAS.group.visible = true; XMAS.extras.forEach(o => o.visible = true);
+  if (NIGHT.stars) NIGHT.stars.visible = false;
+  ['#ff2a2a', '#2ecc40', '#ffd23f', '#ff2a2a', '#ffffff'].forEach((c, i) => { bulbMats[i].color.set(c); bulbMats[i].emissive.set(c); });
+  markerMat.color.set('#e2412e'); markerMat.emissive.set('#ff3030');
+  xmasGlow();
+  // switch the music over to Jingle Bells from the top
+  SND.noteIdx = 0; if (SND.ctx) SND.nextNote = SND.ctx.currentTime + 0.6;
+}
+function updateXmas(dt, time) {
+  if (!XMAS.on) return;
+  const a = XMAS.snow.geometry.attributes.position.array;
+  for (let i = 0; i < XMAS.seed.length; i++) {
+    a[i * 3 + 1] -= dt * (1.2 + (i % 7) * 0.15); a[i * 3] += Math.sin(time * 0.6 + XMAS.seed[i]) * dt * 0.3;
+    if (a[i * 3 + 1] < 0) a[i * 3 + 1] = H;
+  }
+  XMAS.snow.geometry.attributes.position.needsUpdate = true;
+}
+
 /* ============ GIFT (appears after all 5 stars) ============ */
 const GIFT = {
   title: 'You did it, Maude!',
@@ -2210,6 +2339,7 @@ function update(dt, time) {
   updateNight(P, time);
   updateTree(time);
   updateClock();
+  updateXmas(dt, time);
 
   // dust
   const arr = dust.pts.geometry.attributes.position.array;
