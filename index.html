@@ -587,6 +587,9 @@ const wood = std('#b9733a', 0.55), woodLt = std('#e0a463', 0.55), white = std('#
     for (let i = 1; i < 7; i++) add(scene, new THREE.CylinderGeometry(0.16, 0.16, ys[1] - ys[0], 8), wood, bx - bw / 2 + 0.4 + i * (bw - 0.8) / 7, (ys[0] + ys[1]) / 2, z);
   }
   collider(bx - bw / 2 - 0.4, bx + bw / 2 + 0.4, -27.8, -4.2, 6.5);
+  // headboard and footboard are solid too, so she can't walk through them when she's up on the bed
+  collider(bx - bw / 2 - 0.9, bx + bw / 2 + 0.9, -27.9, -26.1, 13.9, 6.4);
+  collider(bx - bw / 2 - 0.9, bx + bw / 2 + 0.9, -5.9, -4.1, 9.9, 6.4);
 }
 
 // Desk + chair (north-east)
@@ -1196,8 +1199,10 @@ function updateExtras(dt, time, P) {
     const t = train.t - i * 0.28, p = ell(t), tg = ellTan(t);
     c.position.set(p.x, 0.12, p.z); c.rotation.y = Math.atan2(-tg.z, tg.x);
     // nudge her out of the way so the train never runs her over
-    const dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz);
-    if (P.y < 2 && d < 1.6 && d > 1e-4) { P.x = p.x + dx / d * 1.6; P.z = p.z + dz / d * 1.6; }
+    // (the whole length of each car is solid, not just its middle)
+    const hl = i ? 1.0 : 1.5, pr = Math.max(-hl, Math.min(hl, (P.x - p.x) * tg.x + (P.z - p.z) * tg.z)), qx = p.x + tg.x * pr, qz = p.z + tg.z * pr;
+    const dx = P.x - qx, dz = P.z - qz, d = Math.hypot(dx, dz);
+    if (P.y < 2 && d < 1.2 && d > 1e-4) { P.x = qx + dx / d * 1.2; P.z = qz + dz / d * 1.2; }
   });
   hitches.forEach((m, i) => {
     const a = train.cars[i], b = train.cars[i + 1];
@@ -1629,7 +1634,7 @@ const TOYS = [
     lines: ["Arf arf! Hi hi hi! I'm Honey! Can I sniff you? You smell like a brand-new friend!", "I'm fetching a question for you right now. Come back and I'll drop it at your feet!"] },
   { id: 'midnight', name: 'Midnight the Cat', color: '#2b2833', build: buildCat, pos: [31, 0, -5], r: 0.8,
     lines: ["Mrrrow. Oh, it's you. I suppose you may admire my very shiny bell.", "I have a question for you, but I'm in the middle of a nap. Come back later… purrr."] },
-  { id: 'brooke', name: 'Brooke the Brachiosaurus', color: '#4cae3f', build: buildDino, pos: [22, 0, 30], r: 1.9,
+  { id: 'brooke', name: 'Brooke the Brachiosaurus', color: '#4cae3f', build: buildDino, pos: [22, 0, 30], r: 1.9, parts: [[0, 1.0, 1.05], [0, -0.2, 1.15], [0, -1.4, 1.0], [0.1, -2.6, 0.65], [0.5, -3.8, 0.45], [1.2, -4.7, 0.3]],
     lines: ["Well hello down there, little one! I'm Brooke. From up here I can see the whole room!", "I spotted a question for you from way up high. Come back and I'll bring it down!"] }
 ];
 // Toy Story trivia: each toy asks one; a right answer earns that toy's star
@@ -1821,10 +1826,15 @@ function resolve(p) {
       else { const o = [[p.x - a, -1, 0], [b - p.x, 1, 0], [p.z - c, 0, -1], [d - p.z, 0, 1]].sort((u, v) => u[0] - v[0])[0]; p.x += o[1] * (o[0] + PR); p.z += o[2] * (o[0] + PR); }
     }
   }
+  // toys are solid; long toys (the dinosaur) use several circles along their body and tail, turning with the toy
   for (const t of TOYS) {
     if (Math.abs(p.y - t.pos[1]) > 1.5) continue;
-    const dx = p.x - t.pos[0], dz = p.z - t.pos[2], d = Math.hypot(dx, dz), m = PR + t.r;
-    if (d < m && d > 1e-6) { p.x = t.pos[0] + dx / d * m; p.z = t.pos[2] + dz / d * m; }
+    const ry = t.obj ? t.obj.rotation.y : 0, cs = Math.cos(ry), sn = Math.sin(ry);
+    for (const [lx, lz, r] of (t.parts || [[0, 0, t.r]])) {
+      const cx = t.pos[0] + lx * cs + lz * sn, cz = t.pos[2] - lx * sn + lz * cs;
+      const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz), m = PR + r;
+      if (d < m && d > 1e-6) { p.x = cx + dx / d * m; p.z = cz + dz / d * m; }
+    }
   }
   p.x = Math.max(-W + 0.9, Math.min(W - 0.9, p.x)); p.z = Math.max(-W + 0.9, Math.min(W - 0.9, p.z));
 }
