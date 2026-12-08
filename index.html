@@ -972,7 +972,7 @@ poster(9, 9, (g, w, h) => { // original storybook castle at dusk with fireworks 
     g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(x, top - ht - 14); g.quadraticCurveTo(x + 7, top - ht - 15, x + 12, top - ht - 10); g.quadraticCurveTo(x + 6, top - ht - 9, x, top - ht - 7); g.fill();
   };
   const crenel = (x0, x1, y) => { g.fillStyle = '#e6daf6'; for (let x = x0; x < x1 - 4; x += 11) g.fillRect(x, y - 7, 6.5, 8); };
-  const win = (x, y, s) => { PA.glow(g, x, y + s, s * 1.6, 'rgba(255,200,110,.55)'); g.fillStyle = '#ffd77a'; g.beginPath(); g.arc(x, y, s, Math.PI, 0); g.lineTo(x + s, y + s * 1.8); g.lineTo(x - s, y + s * 1.8); g.closePath(); g.fill(); };
+  const win = (x, y, s) => { g.fillStyle = '#ffd77a'; g.beginPath(); g.arc(x, y, s, Math.PI, 0); g.lineTo(x + s, y + s * 1.8); g.lineTo(x - s, y + s * 1.8); g.closePath(); g.fill(); };
   cyl(140, 150, 24, 284, true); cone(140, 150, 24, 36, true); cyl(220, 150, 24, 284, true); cone(220, 150, 24, 36, true);
   const wall = g.createLinearGradient(0, 205, 0, 284); wall.addColorStop(0, '#efe6fb'); wall.addColorStop(1, '#b9a6dc');
   g.fillStyle = wall; g.fillRect(110, 205, 140, 79); crenel(110, 250, 205);
@@ -980,7 +980,6 @@ poster(9, 9, (g, w, h) => { // original storybook castle at dusk with fireworks 
   cyl(110, 172, 36, 284); cone(110, 172, 36, 50); cyl(250, 172, 36, 284); cone(250, 172, 36, 50);
   cyl(180, 108, 34, 150); cone(180, 108, 34, 58);
   for (const [x, y, s] of [[166, 172, 5], [194, 172, 5], [180, 122, 5], [110, 196, 5], [250, 196, 5], [135, 232, 5], [225, 232, 5]]) win(x, y, s);
-  PA.glow(g, 180, 268, 14, 'rgba(255,190,110,.5)');
   g.fillStyle = '#7a4a2e'; g.beginPath(); g.arc(180, 262, 14, Math.PI, 0); g.lineTo(194, 284); g.lineTo(166, 284); g.closePath(); g.fill();
   g.strokeStyle = 'rgba(40,20,10,.6)'; g.lineWidth = 1; g.beginPath(); g.moveTo(180, 248); g.lineTo(180, 284); g.stroke();
   // soft mist, the near hill, a glowing path and trees
