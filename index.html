@@ -762,7 +762,7 @@ const PA = {
     }
     g.restore();
   },
-  glow(g, x, y, r, c) { g.save(); g.globalCompositeOperation = 'lighter'; const gl = g.createRadialGradient(x, y, r * 0.5, x, y, r * 1.8); gl.addColorStop(0, c); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 1.8, 0, 7); g.fill(); g.restore(); },
+  glow(g, x, y, r, c) { g.save(); g.globalCompositeOperation = 'lighter'; const gl = g.createRadialGradient(x, y, 0, x, y, r * 1.8); gl.addColorStop(0, c); gl.addColorStop(0.25, c); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 1.8, 0, 7); g.fill(); g.restore(); },
   shade(g, x, y, r) { const s = g.createRadialGradient(x - r * 0.4, y - r * 0.45, r * 0.1, x, y, r * 1.02); s.addColorStop(0, 'rgba(255,255,255,.3)'); s.addColorStop(0.45, 'rgba(0,0,0,0)'); s.addColorStop(1, 'rgba(0,0,20,.7)'); g.fillStyle = s; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); },
   orb(g, x, y, r, c1, c2, glowC) { if (glowC) PA.glow(g, x, y, r, glowC); const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); PA.shade(g, x, y, r); },
   moon(g, x, y, r) { PA.orb(g, x, y, r, '#f2f0ea', '#9a978f', 'rgba(255,255,240,.18)'); const rr = rng(9); g.fillStyle = 'rgba(90,85,80,.35)'; for (let i = 0; i < 6; i++) { const a = rr() * 6.28, d = rr() * r * 0.6; g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.1 + rr() * 0.15), 0, 7); g.fill(); } },
