@@ -818,7 +818,10 @@ const PA = {
 const POSTERS = [];
 // posters are painted at 3x resolution so they look crisp; framed ones sit in a picture frame off the wall
 function poster(w, h, draw, pos, rotY, frame) {
-  const S = 3, tex = canvasTex(Math.round(w * 40 * S), Math.round(h * 40 * S), (g, cw, ch) => { g.scale(S, S); draw(g, cw / S, ch / S); });
+  // draw is either a painting function or the file name of a picture to hang
+  const S = 3, tex = typeof draw === 'string'
+    ? (() => { const t = new THREE.TextureLoader().load(draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })()
+    : canvasTex(Math.round(w * 40 * S), Math.round(h * 40 * S), (g, cw, ch) => { g.scale(S, S); draw(g, cw / S, ch / S); });
   const grp = new THREE.Group(); grp.position.set(...pos); grp.rotation.y = rotY; scene.add(grp); POSTERS.push({ grp, w, h, frame: !!frame });
   const m = add(grp, new THREE.PlaneGeometry(w, h), std('#ffffff', frame ? 0.4 : 0.7, { map: tex }), 0, 0, frame ? 0.12 : 0);
   m.castShadow = false;
@@ -974,60 +977,7 @@ poster(7, 9.5, (g, w, h) => { // concert poster (original fan-style art, plain l
   g.shadowBlur = 0; g.fillStyle = '#ffd23f'; g.font = 'bold 13px Fredoka, sans-serif'; g.fillText('L I V E   I N   C O N C E R T', w / 2, 84, w - 30);
   g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
 }, [W - 0.05, 13, 6.6], -Math.PI / 2, '#1a1a1f');
-poster(9, 9, (g, w, h) => { // original storybook castle at dusk with fireworks (south wall)
-  const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#0a1238'); bg.addColorStop(0.45, '#2c2a7a'); bg.addColorStop(0.7, '#8a4fa0'); bg.addColorStop(0.8, '#f2a3c4');
-  g.fillStyle = bg; g.fillRect(0, 0, w, h);
-  PA.stars(g, w, h, 130, 71, 0.55);
-  // moon
-  PA.nebula(g, [[300, 62, 90, 'rgba(255,240,200,.2)']]); PA.glow(g, 300, 62, 22, 'rgba(255,245,210,.4)');
-  g.fillStyle = '#fff6dc'; g.beginPath(); g.arc(300, 62, 20, 0, 7); g.fill();
-  // glowing fireworks made of sparkling trails
-  const burst = (x, y, R, c, seed) => {
-    g.save(); g.globalCompositeOperation = 'lighter'; const rr = rng(seed);
-    for (let k = 0; k < 28; k++) {
-      const a = k / 28 * Math.PI * 2 + rr() * 0.1, len = R * (0.75 + rr() * 0.3);
-      for (let j = 1; j <= 7; j++) { const t = j / 7; g.fillStyle = c; g.globalAlpha = 0.12 + 0.88 * t; g.beginPath(); g.arc(x + Math.cos(a) * len * t, y + Math.sin(a) * len * t + t * t * 7, 0.5 + 1.6 * t, 0, 7); g.fill(); }
-    }
-    g.globalAlpha = 1; const f = g.createRadialGradient(x, y, 0, x, y, R * 0.6); f.addColorStop(0, 'rgba(255,255,255,.55)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(x - R, y - R, R * 2, R * 2);
-    g.restore();
-  };
-  burst(70, 85, 46, '#ff8fc8', 1); burst(205, 58, 34, '#8fe3ff', 2); burst(122, 150, 24, '#ffd76a', 3); burst(262, 140, 28, '#b8ff9a', 4);
-  // far hills
-  g.fillStyle = '#4a3a86'; g.beginPath(); g.moveTo(0, 275); g.quadraticCurveTo(90, 240, 170, 262); g.quadraticCurveTo(270, 285, w, 250); g.lineTo(w, h); g.lineTo(0, h); g.fill();
-  // castle: shaded round towers, cone roofs, flags, glowing windows
-  const cyl = (x, top, tw, base, dim) => { const gr = g.createLinearGradient(x - tw / 2, 0, x + tw / 2, 0); gr.addColorStop(0, '#d9c9f0'); gr.addColorStop(0.35, '#f6f0ff'); gr.addColorStop(1, '#9d86c9'); g.fillStyle = gr; g.fillRect(x - tw / 2, top, tw, base - top); if (dim) { g.fillStyle = 'rgba(40,20,90,.3)'; g.fillRect(x - tw / 2, top, tw, base - top); } };
-  const cone = (x, top, tw, ht, dim) => {
-    const gr = g.createLinearGradient(x - tw / 2, 0, x + tw / 2, 0); gr.addColorStop(0, '#ff9ccc'); gr.addColorStop(0.4, '#ffc6e2'); gr.addColorStop(1, '#b8397a');
-    g.fillStyle = gr; g.beginPath(); g.moveTo(x - tw / 2 - 5, top); g.lineTo(x, top - ht); g.lineTo(x + tw / 2 + 5, top); g.closePath(); g.fill();
-    if (dim) { g.fillStyle = 'rgba(40,20,90,.3)'; g.fill(); }
-    g.strokeStyle = '#e9dcc0'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, top - ht); g.lineTo(x, top - ht - 14); g.stroke();
-    g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(x, top - ht - 14); g.quadraticCurveTo(x + 7, top - ht - 15, x + 12, top - ht - 10); g.quadraticCurveTo(x + 6, top - ht - 9, x, top - ht - 7); g.fill();
-  };
-  const crenel = (x0, x1, y) => { g.fillStyle = '#e6daf6'; for (let x = x0; x < x1 - 4; x += 11) g.fillRect(x, y - 7, 6.5, 8); };
-  const win = (x, y, s) => { g.fillStyle = '#ffd77a'; g.beginPath(); g.arc(x, y, s, Math.PI, 0); g.lineTo(x + s, y + s * 1.8); g.lineTo(x - s, y + s * 1.8); g.closePath(); g.fill(); };
-  cyl(140, 150, 24, 284, true); cone(140, 150, 24, 36, true); cyl(220, 150, 24, 284, true); cone(220, 150, 24, 36, true);
-  const wall = g.createLinearGradient(0, 205, 0, 284); wall.addColorStop(0, '#efe6fb'); wall.addColorStop(1, '#b9a6dc');
-  g.fillStyle = wall; g.fillRect(110, 205, 140, 79); crenel(110, 250, 205);
-  g.fillStyle = wall; g.fillRect(150, 150, 60, 60); crenel(150, 210, 150);
-  cyl(110, 172, 36, 284); cone(110, 172, 36, 50); cyl(250, 172, 36, 284); cone(250, 172, 36, 50);
-  cyl(180, 108, 34, 150); cone(180, 108, 34, 58);
-  for (const [x, y, s] of [[180, 122, 5], [165, 170, 5], [195, 170, 5], [110, 228, 5], [147, 228, 5], [213, 228, 5], [250, 228, 5]]) win(x, y, s);
-  g.fillStyle = '#7a4a2e'; g.beginPath(); g.arc(180, 262, 14, Math.PI, 0); g.lineTo(194, 284); g.lineTo(166, 284); g.closePath(); g.fill();
-  g.strokeStyle = 'rgba(40,20,10,.6)'; g.lineWidth = 1; g.beginPath(); g.moveTo(180, 248); g.lineTo(180, 284); g.stroke();
-  // soft mist, the near hill, a glowing path and trees
-  const mist = g.createLinearGradient(0, 262, 0, 300); mist.addColorStop(0, 'rgba(255,220,240,0)'); mist.addColorStop(0.5, 'rgba(255,220,240,.22)'); mist.addColorStop(1, 'rgba(255,220,240,0)'); g.fillStyle = mist; g.fillRect(0, 262, w, 38);
-  g.fillStyle = '#231a48'; g.beginPath(); g.moveTo(0, 300); g.quadraticCurveTo(180, 262, w, 300); g.lineTo(w, h); g.lineTo(0, h); g.fill();
-  g.fillStyle = 'rgba(255,214,140,.35)'; g.beginPath(); g.moveTo(172, 283); g.quadraticCurveTo(150, 320, 120, h); g.lineTo(170, h); g.quadraticCurveTo(185, 320, 188, 283); g.fill();
-  g.fillStyle = '#140f2e';
-  for (const [x, ht] of [[22, 60], [44, 44], [62, 34], [300, 38], [322, 56], [344, 46]]) { g.beginPath(); g.moveTo(x - ht * 0.32, 312); g.lineTo(x, 312 - ht); g.lineTo(x + ht * 0.32, 312); g.fill(); g.fillRect(x - 2, 310, 4, 10); }
-  // lettering
-  g.textAlign = 'center'; const tg = g.createLinearGradient(0, h - 52, 0, h - 20); tg.addColorStop(0, '#fff3c4'); tg.addColorStop(1, '#f2b233');
-  g.fillStyle = tg; g.shadowColor = 'rgba(255,150,210,.95)'; g.shadowBlur = 30;
-  g.font = 'italic bold 42px Georgia, serif'; g.fillText('Dream Big', w / 2, h - 22, w - 40);
-  g.shadowBlur = 0;
-  for (const [x, y, s] of [[86, h - 48, 5], [276, h - 50, 6], [300, h - 30, 3.5], [62, h - 28, 3.5]]) { g.fillStyle = '#fff3c4'; g.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, rr = k % 2 ? s * 0.35 : s; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.fill(); }
-  g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
-}, [-6, 17, W - 0.05], Math.PI, '#c9a54a');
+poster(6.55, 10, 'castle-painting.jpg', [-6, 17, W - 0.05], Math.PI, '#c9a54a'); // Maude's castle painting (south wall)
 
 /* ============ BIGGER ROOM ============ */
 // everything built so far (walls, furniture, decor, sunbeam) is scaled up; toys and the player keep their size
