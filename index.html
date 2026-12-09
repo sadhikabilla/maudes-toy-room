@@ -1855,13 +1855,12 @@ const glowMat = std('#f1f6d8', 0.6, { emissive: '#c8ff8a', emissiveIntensity: 0.
 {
   const r = rng(77), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
   const spots = [];
-  // ceiling stars, spaced out so none overlap each other or the moon
-  const moonAt = [-12, 14, 3.6];
-  for (let tries = 0; spots.length < 70 && tries < 5000; tries++) {
-    const sc = 1.4 + r() * 2.2, x = (r() - .5) * (W * 2 - 6), z = (r() - .5) * (W * 2 - 6), rad = sc * 0.4;
-    if (Math.hypot(x - moonAt[0], z - moonAt[1]) < moonAt[2] + rad + 0.5) continue;
-    if (spots.some(s => Math.hypot(x - s[0], z - s[2]) < rad + s[6] * 0.4 + 0.6)) continue;
-    spots.push([x, H - 0.08, z, Math.PI / 2, 0, r() * 6.28, sc]);
+  // ceiling stars in a calm, even scatter: a staggered grid with a little wobble, two sizes, all turned the same way
+  const moonAt = [-12, 14, 5.5], mobAt = [0, 6, 8.5], step = 10.5;
+  for (let gx = -W + 6, row = 0; gx <= W - 6; gx += step, row++) for (let gz = -W + 6 + (row % 2) * step / 2; gz <= W - 6; gz += step) {
+    const x = gx + (r() - 0.5) * 2.5, z = gz + (r() - 0.5) * 2.5, sc = r() < 0.3 ? 2.6 : 1.8;
+    if (Math.hypot(x - moonAt[0], z - moonAt[1]) < moonAt[2] || Math.hypot(x - mobAt[0], z - mobAt[1]) < mobAt[2]) continue;
+    spots.push([x, H - 0.08, z, Math.PI / 2, 0, Math.PI + (r() - 0.5) * 0.3, sc]);
   }
   const im = new THREE.InstancedMesh(starGeo, glowMat, spots.length);
   spots.forEach(([x, y, z, rx, ry, rz, sc], i) => { e.set(rx, ry, rz, 'YXZ'); q.setFromEuler(e); m.compose(p.set(x, y, z), q, s.set(sc, sc, 0.3)); im.setMatrixAt(i, m); });
