@@ -664,44 +664,34 @@ function chest(x, z, ry) {
   collider(x - hw, x + hw, z - hd, z + hd, 5.1);
 }
 chest(-13.5, -26.5, 0);
-// a wooden rocking horse (in place of the second toy chest) that rocks gently on its own
-const rockingHorse = new THREE.Group();
+// a big, soft teddy bear sitting by the west wall (in place of the second toy chest)
 {
-  const H0 = new THREE.Group(); H0.position.set(-25.5, 0, 9); H0.rotation.y = Math.PI / 2; scene.add(H0);
-  // it rocks around the centre of its curved rockers, so the rockers roll along the floor
-  rockingHorse.position.y = 5.2; H0.add(rockingHorse); const RH = new THREE.Group(); RH.position.y = -5.2; rockingHorse.add(RH);
-  const wood = std('#a8662f', 0.5), cream = std('#f4ead8', 0.5), mane = std('#6b3f1f', 0.7), red = std('#d4202f', 0.4), gold = std('#ffd23f', 0.3, { metalness: 0.6 }), black = std('#111111', 0.2);
-  // curved rockers
-  for (const z of [-0.95, 0.95]) {
-    const rk = add(RH, new THREE.TorusGeometry(5, 0.2, 10, 40, 1.2), wood, 0, 5.2, z);
-    rk.rotation.z = -Math.PI / 2 - 0.6;
+  const B = new THREE.Group(); B.position.set(-25.5, 0, 9); B.rotation.y = Math.PI / 2; scene.add(B);
+  const furMap = plushTex('#b07a48', '#c99462', '#8f5f33', [3, 3]), lightMap = plushTex('#e3c095', '#f0d6ad', '#cfa878', [2, 2]);
+  const fur = std('#ffffff', 1, { map: furMap, bumpMap: furMap, bumpScale: 0.5 }), light = std('#ffffff', 1, { map: lightMap, bumpMap: lightMap, bumpScale: 0.4 });
+  const black = std('#1a1210', 0.15), white = std('#ffffff', 0.2), ribbon = std('#d4202f', 0.45);
+  add(B, new THREE.SphereGeometry(1.4, 32, 24), fur, 0, 1.6, 0).scale.set(1, 1.15, 0.95);
+  add(B, new THREE.SphereGeometry(1, 28, 20), light, 0, 1.5, 0.85).scale.set(0.8, 0.9, 0.35);
+  for (const s2 of [-1, 1]) {
+    add(B, new THREE.CapsuleGeometry(0.55, 0.9, 8, 16), fur, s2 * 0.75, 0.55, 0.9).rotation.x = Math.PI / 2;
+    const pad = add(B, new THREE.CircleGeometry(0.42, 24), light, s2 * 0.75, 0.55, 1.91); pad.castShadow = false;
+    const arm = add(B, new THREE.CapsuleGeometry(0.42, 1.1, 8, 16), fur, s2 * 1.35, 1.95, 0.35); arm.rotation.z = s2 * 0.5; arm.rotation.x = -0.4;
   }
-  for (const x of [-1.9, 1.9]) add(RH, new THREE.CylinderGeometry(0.12, 0.12, 2.0, 8), wood, x, 0.75, 0).rotation.x = Math.PI / 2;
-  // legs from the rockers up to the body
-  for (const [x, z] of [[-1.5, -0.8], [1.5, -0.8], [-1.5, 0.8], [1.5, 0.8]]) {
-    const lg = add(RH, new THREE.CylinderGeometry(0.2, 0.17, 2.6, 12), cream, x, 1.85, z * 0.85);
-    lg.rotation.x = z > 0 ? -0.12 : 0.12;
-    add(RH, new THREE.CylinderGeometry(0.22, 0.24, 0.3, 12), black, x, 0.7, z * 0.95);
+  add(B, new THREE.SphereGeometry(1.05, 32, 24), fur, 0, 3.55, 0.1);
+  add(B, new THREE.SphereGeometry(0.45, 20, 16), light, 0, 3.3, 0.95).scale.set(1, 0.8, 0.8);
+  add(B, new THREE.SphereGeometry(0.15, 14, 10), black, 0, 3.45, 1.32).scale.set(1.3, 0.9, 0.8);
+  const mouth = add(B, new THREE.TorusGeometry(0.12, 0.02, 6, 16, Math.PI), black, 0, 3.2, 1.28); mouth.rotation.z = Math.PI;
+  for (const s2 of [-1, 1]) {
+    add(B, new THREE.SphereGeometry(0.12, 14, 10), black, s2 * 0.35, 3.75, 0.95);
+    add(B, new THREE.SphereGeometry(0.035, 8, 6), white, s2 * 0.35 + 0.04, 3.8, 1.06);
+    add(B, new THREE.SphereGeometry(0.38, 18, 14), fur, s2 * 0.8, 4.4, 0).scale.set(1, 1, 0.5);
+    add(B, new THREE.SphereGeometry(0.22, 14, 10), light, s2 * 0.8, 4.4, 0.12).scale.set(1, 1, 0.4);
+    // red ribbon bow at the neck
+    const loop = add(B, new THREE.TorusGeometry(0.3, 0.1, 10, 20), ribbon, s2 * 0.32, 2.85, 1.02); loop.scale.set(1, 0.65, 0.6); loop.rotation.z = s2 * 0.35;
+    const tail = add(B, new THREE.BoxGeometry(0.14, 0.55, 0.05), ribbon, s2 * 0.16, 2.55, 1.05); tail.rotation.z = s2 * 0.35;
   }
-  // body, neck and head
-  add(RH, new THREE.CapsuleGeometry(0.95, 2.4, 8, 20), cream, 0, 3.4, 0).rotation.z = Math.PI / 2;
-  const neck = add(RH, new THREE.CapsuleGeometry(0.55, 1.3, 8, 16), cream, 1.75, 4.25, 0); neck.rotation.z = -0.6;
-  const head = new THREE.Group(); head.position.set(2.45, 5.05, 0); head.rotation.z = -0.35; RH.add(head);
-  add(head, new THREE.CapsuleGeometry(0.45, 0.9, 8, 16), cream, 0.35, 0, 0).rotation.z = Math.PI / 2;
-  add(head, new THREE.SphereGeometry(0.42, 16, 12), std('#e0cdb0', 0.5), 1.0, -0.05, 0).scale.set(0.9, 0.85, 0.95);
-  for (const s of [-1, 1]) {
-    add(head, new THREE.SphereGeometry(0.08, 10, 8), black, 0.25, 0.18, s * 0.4);
-    const ear = add(head, new THREE.ConeGeometry(0.13, 0.35, 8), cream, -0.05, 0.5, s * 0.2); ear.rotation.x = s * 0.25;
-    add(head, new THREE.CylinderGeometry(0.05, 0.05, 0.9, 8), gold, 0.15, 0.05, 0).rotation.x = Math.PI / 2;
-  }
-  add(head, new THREE.TorusGeometry(0.43, 0.05, 8, 24), red, 0.75, 0, 0).rotation.y = Math.PI / 2;
-  // brown mane and tail
-  for (let k = 0; k < 7; k++) add(RH, new THREE.SphereGeometry(0.22, 10, 8), mane, 1.25 + k * 0.17, 3.95 + k * 0.17, 0).scale.set(0.8, 1.2, 0.6);
-  const tail = add(RH, new THREE.ConeGeometry(0.32, 1.6, 10), mane, -2.15, 3.0, 0); tail.rotation.z = -0.5;
-  // red saddle with gold trim
-  add(RH, new RoundedBoxGeometry(1.6, 0.22, 1.5, 2, 0.08), red, -0.1, 4.38, 0);
-  for (const z of [-0.97, 0.97]) { add(RH, new RoundedBoxGeometry(1.2, 1.0, 0.06, 2, 0.03), red, -0.1, 3.9, z); add(RH, new THREE.BoxGeometry(1.22, 0.07, 0.07), gold, -0.1, 3.42, z * 1.01); }
-  collider(-26.8, -24.2, 5.6, 12.4, 5.6);
+  add(B, new THREE.SphereGeometry(0.14, 12, 10), ribbon, 0, 2.85, 1.07);
+  collider(-27.1, -22.8, 7.4, 10.6, 4.6);
 }
 
 // Realistic books: two cover boards and a spine overhanging a cream page block with page lines, plus spine bands and a label
@@ -1256,7 +1246,6 @@ function updateExtras(dt, time, P) {
   bulbMats.forEach((m, i) => m.emissiveIntensity = NIGHT.bulb * (0.7 + 0.7 * (0.5 + 0.5 * Math.sin(time * 2.2 + i * 1.7))));
   // slow, calm turn with a soft sway (no fast spinning)
   mobile.rotation.y += dt * 0.12;
-  rockingHorse.rotation.z = Math.sin(time * 1.3) * 0.07;
   for (const s of mobileSwings) {
     s.pv.rotation.x = Math.sin(time * 0.9 + s.ph) * 0.05;
     s.pv.rotation.z = Math.cos(time * 0.7 + s.ph) * 0.05;
