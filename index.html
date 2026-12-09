@@ -1102,7 +1102,7 @@ const planetGlow = { mats: [], halos: [], sun: null };
     [0.65, { map: earthTex, tilt: 0.4, glow: '#7fc4ff' }, 3.0],
     [0.5, { map: marsTex, glow: '#ff9a6a' }, 4.2],
     [1.05, { map: bands(['#d8b48a', '#b5835a', '#e9d2b0', '#a86f4a', '#e3c79f', '#c49067']), glow: '#ffd3a0' }, 2.6],
-    [0.75, { color: '#e9c98a', glow: '#ffe2a8' }, 4.6],  // Venus
+    [0.75, { color: '#8fd8e0', glow: '#a8f0ff', tilt: 1.4 }, 4.6],  // Uranus
     [0.7, { color: '#3f6fd9', glow: '#6f9cff' }, 3.5]
   ];
   P.forEach(([r, o, len], i) => {
@@ -1983,7 +1983,7 @@ const xmas = { lights: [] };
     tipMesh.setColorAt(i, col.set(shades[i % shades.length]));
   });
   tipMesh.castShadow = tipMesh.receiveShadow = true; T.add(tipMesh);
-  const surf = (rad, h, bot, Y) => rad * 0.92 * (1 - (Y - bot) / h);
+  const surf = (rad, h, bot, Y) => rad * 0.85 * (1 - (Y - bot) / h);
   // draped garlands: gold tinsel and red beads swagging round the tiers
   const gold = std('#ffd23f', 0.25, { metalness: 0.75, emissive: '#7a5a00', emissiveIntensity: 0.2 });
   const beadPts = [];
@@ -1991,11 +1991,11 @@ const xmas = { lights: [] };
     const bot = y - 0.6, N = Math.max(5, Math.round(rad * 1.6)), pts = [];
     for (let i = 0; i < 96; i++) {
       const a = i / 96 * Math.PI * 2 + li, Y = bot + h * 0.32 - Math.pow(Math.sin((a - li) * N / 2), 2) * 0.55;
-      const R = surf(rad, h, bot, Y) + 0.55;
+      const R = surf(rad, h, bot, Y) + 0.3;
       pts.push(new THREE.Vector3(Math.cos(a) * R, Y, Math.sin(a) * R));
     }
     const curve = new THREE.CatmullRomCurve3(pts, true);
-    if (li % 2 === 0) add(T, new THREE.TubeGeometry(curve, 240, 0.09, 6, true), gold);
+    if (li % 2 === 0) add(T, new THREE.TubeGeometry(curve, 240, 0.11, 8, true), gold);
     else for (let i = 0; i < 110; i++) beadPts.push(curve.getPoint(i / 110));
   });
   const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 8, 6), std('#d4202f', 0.2, { metalness: 0.3 }), beadPts.length);
@@ -2030,7 +2030,7 @@ const xmas = { lights: [] };
       add(o, new THREE.TorusGeometry(s * 0.14, s * 0.04, 6, 10), capMat, 0, s * 0.2, 0);
     }
     for (let i = 0; i < n * 2; i++) {
-      const a = (i / (n * 2)) * Math.PI * 2 + li, t = 0.15 + ((i * 0.37) % 0.75), yy = y - 0.6 + h * t, rr = surf(rad, h, y - 0.6, yy) + 0.5;
+      const a = (i / (n * 2)) * Math.PI * 2 + li, t = 0.15 + ((i * 0.37) % 0.75), yy = y - 0.6 + h * t, rr = surf(rad, h, y - 0.6, yy) + 0.35;
       const c = lightCols[i % lightCols.length];
       const m = std(c, 0.3, { emissive: c, emissiveIntensity: 1 });
       add(T, new THREE.SphereGeometry(0.13, 10, 8), m, Math.cos(a) * rr, yy, Math.sin(a) * rr).castShadow = false;
