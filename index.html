@@ -789,14 +789,28 @@ const TRACK = (() => {
   collider(-6.6, -1.4, 0.8, 4.2, 3.6);
   // crayons
   const r = rng(9);
-  // real-looking crayons spilled in a little fan: wax body, pointed tip, and a paper wrapper with dark bands
-  ['#e63946', '#2a9d8f', '#ffbe0b', '#8d5fd3', '#f4a261'].forEach((c, i) => {
-    const cr = new THREE.Group(); cr.position.set(15 + i * 0.95, 0.2, -4 + (r() - 0.5) * 0.6); cr.rotation.y = -0.5 + i * 0.25 + (r() - 0.5) * 0.15; scene.add(cr);
+  // real-looking crayons scattered naturally on the floor: random angles and spacing, never touching each other
+  const segDist = (a0, a1, b0, b1) => { // shortest distance between two floor segments
+    const d = (p, q0, q1) => { const vx = q1[0] - q0[0], vz = q1[1] - q0[1], t = Math.max(0, Math.min(1, ((p[0] - q0[0]) * vx + (p[1] - q0[1]) * vz) / (vx * vx + vz * vz))); return Math.hypot(p[0] - q0[0] - vx * t, p[1] - q0[1] - vz * t); };
+    return Math.min(d(a0, b0, b1), d(a1, b0, b1), d(b0, a0, a1), d(b1, a0, a1));
+  };
+  const placed = [];
+  ['#e63946', '#2a9d8f', '#ffbe0b', '#8d5fd3', '#f4a261', '#3a86ff', '#ff7eb6'].forEach(c => {
+    let x, z, ang, seg;
+    for (let tries = 0; tries < 200; tries++) {
+      x = 14 + r() * 5.5; z = -5.6 + r() * 3.4; ang = r() * Math.PI * 2;
+      const dx = Math.cos(ang), dz = -Math.sin(ang); seg = [[x - dx * 0.9, z - dz * 0.9], [x + dx * 1.35, z + dz * 1.35]];
+      if (placed.every(p => segDist(seg[0], seg[1], p[0], p[1]) > 0.55)) break;
+    }
+    placed.push(seg);
+    // solid: small blocks along its length, so she bumps into it (she can still jump over)
+    for (let k = 0; k <= 6; k++) { const t = k / 6, px = seg[0][0] + (seg[1][0] - seg[0][0]) * t, pz = seg[0][1] + (seg[1][1] - seg[0][1]) * t; collider(px - 0.22, px + 0.22, pz - 0.22, pz + 0.22, 0.4); }
+    const cr = new THREE.Group(); cr.position.set(x, 0.2, z); cr.rotation.y = ang; scene.add(cr);
     const wax = std(c, 0.45), paper = std(new THREE.Color(c).lerp(new THREE.Color('#ffffff'), 0.35), 0.8), band = std(new THREE.Color(c).multiplyScalar(0.45), 0.7);
     add(cr, new THREE.CylinderGeometry(0.2, 0.2, 1.8, 16), wax).rotation.z = Math.PI / 2;
     add(cr, new THREE.ConeGeometry(0.2, 0.45, 16), wax, 1.12, 0, 0).rotation.z = -Math.PI / 2;
     add(cr, new THREE.CylinderGeometry(0.215, 0.215, 1.2, 16), paper, -0.15, 0, 0).rotation.z = Math.PI / 2;
-    for (const x of [-0.65, 0.35]) add(cr, new THREE.CylinderGeometry(0.22, 0.22, 0.08, 16), band, x, 0, 0).rotation.z = Math.PI / 2;
+    for (const bx of [-0.65, 0.35]) add(cr, new THREE.CylinderGeometry(0.22, 0.22, 0.08, 16), band, bx, 0, 0).rotation.z = Math.PI / 2;
   });
   // stacking rings
   const rx = -8, rz = 14;
