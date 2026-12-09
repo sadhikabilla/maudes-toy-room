@@ -764,7 +764,28 @@ const BOOK_FLAT_Q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matri
 }
 
 // Trash can
-add(scene, new THREE.CylinderGeometry(1.8, 1.5, 4.4, 24, 1, true), std('#c7b37a', 0.35, { metalness: 0.6, side: THREE.DoubleSide }), 26, 2.2, -18);
+// a criss-cross wire paper bin: wires spiral both ways between a top and bottom rim, with crumpled paper inside
+{
+  const T = new THREE.Group(); T.position.set(26, 0, -18); scene.add(T);
+  const wire = std('#f2f2f2', 0.35, { metalness: 0.4 }), Rt = 1.8, Rb = 1.45, Ht = 4.4;
+  add(T, new THREE.CylinderGeometry(Rb, Rb, 0.12, 32), wire, 0, 0.06, 0);
+  add(T, new THREE.TorusGeometry(Rt, 0.1, 10, 48), wire, 0, Ht, 0).rotation.x = Math.PI / 2;
+  add(T, new THREE.TorusGeometry(Rb, 0.08, 10, 48), wire, 0, 0.15, 0).rotation.x = Math.PI / 2;
+  add(T, new THREE.TorusGeometry((Rt + Rb) / 2, 0.05, 8, 48), wire, 0, Ht / 2, 0).rotation.x = Math.PI / 2;
+  const n = 16;
+  for (const dir of [-1, 1]) for (let k = 0; k < n; k++) {
+    const pts = [];
+    for (let j = 0; j <= 20; j++) { const t = j / 20, a = k / n * Math.PI * 2 + dir * t * Math.PI * 0.55, r = Rb + (Rt - Rb) * t; pts.push(new THREE.Vector3(Math.cos(a) * r, 0.15 + t * (Ht - 0.15), Math.sin(a) * r)); }
+    add(T, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.035, 5), wire);
+  }
+  // crumpled paper balls inside
+  const paper = std('#f7f3ea', 0.95, { flatShading: true });
+  for (const [x, y, z, s] of [[0.3, 3.9, 0.2, 0.55], [-0.5, 3.6, -0.3, 0.5], [0.2, 3.4, -0.6, 0.45]]) {
+    const g = new THREE.IcosahedronGeometry(s, 1), p = g.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const h = Math.sin(v.x * 12.9898 + v.y * 78.233 + v.z * 37.719 + s * 9) * 43758.5453; v.multiplyScalar(0.8 + (h - Math.floor(h)) * 0.35); p.setXYZ(i, v.x, v.y, v.z); } // same bump for shared corners, so no gaps
+    g.computeVertexNormals(); add(T, g, paper, x, y, z);
+  }
+}
 collider(24.3, 27.7, -19.7, -16.3, 4.6);
 
 // Rug
