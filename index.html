@@ -796,12 +796,13 @@ const TRACK = (() => {
   };
   const placed = [];
   ['#e63946', '#2a9d8f', '#ffbe0b', '#8d5fd3', '#f4a261', '#3a86ff', '#ff7eb6'].forEach(c => {
-    let x, z, ang, seg;
-    for (let tries = 0; tries < 200; tries++) {
+    let x, z, ang, seg, ok = false;
+    for (let tries = 0; tries < 300 && !ok; tries++) {
       x = 14 + r() * 5.5; z = -5.6 + r() * 3.4; ang = r() * Math.PI * 2;
       const dx = Math.cos(ang), dz = -Math.sin(ang); seg = [[x - dx * 0.9, z - dz * 0.9], [x + dx * 1.35, z + dz * 1.35]];
-      if (placed.every(p => segDist(seg[0], seg[1], p[0], p[1]) > 0.55)) break;
+      ok = placed.every(p => segDist(seg[0], seg[1], p[0], p[1]) > 0.7); // crayons are 0.44 thick, so this always leaves a gap
     }
+    if (!ok) return; // never squeeze one in on top of another
     placed.push(seg);
     // solid: small blocks along its length, so she bumps into it (she can still jump over)
     for (let k = 0; k <= 6; k++) { const t = k / 6, px = seg[0][0] + (seg[1][0] - seg[0][0]) * t, pz = seg[0][1] + (seg[1][1] - seg[0][1]) * t; collider(px - 0.22, px + 0.22, pz - 0.22, pz + 0.22, 0.4); }
