@@ -1945,32 +1945,44 @@ const xmas = { lights: [] };
   skirt.rotation.x = -Math.PI / 2; skirt.castShadow = false;
   // five tiers: a solid core cone, then lots of drooping branch tips for a full, bushy look
   const UP = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), col = new THREE.Color();
-  const green = std('#2f8a4a', 0.8), green2 = std('#277a40', 0.8);
+  // fir needles: fine light and dark strokes, used as colour and a soft bump on the core and every bough
+  const needleTex = rep => canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#9c9c9c'; g.fillRect(0, 0, w, h); const nr = rng(29); g.lineCap = 'round';
+    for (let k = 0; k < 1600; k++) { const x = nr() * w, y = nr() * h, a = (nr() - 0.5) * 1.2, l = 6 + nr() * 8; g.strokeStyle = nr() < 0.5 ? '#d6d6d6' : '#4e4e4e'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(a) * l, y + Math.cos(a) * l); g.stroke(); }
+  }, rep);
+  const coreTex = needleTex([6, 3]), boughTex = needleTex([2, 1]);
+  const green = std('#3a8a4c', 0.85, { map: coreTex, bumpMap: coreTex, bumpScale: 0.4 }), green2 = std('#2f7d42', 0.85, { map: coreTex, bumpMap: coreTex, bumpScale: 0.4 });
   const layers = [[5.2, 4.2, 3.4], [4.4, 4, 6.0], [3.6, 3.6, 8.4], [2.7, 3.2, 10.6], [1.8, 2.8, 12.6]];
-  layers.forEach(([rad, h, y], i) => add(T, new THREE.ConeGeometry(rad * 0.92, h, 32, 1), i % 2 ? green2 : green, 0, y + h / 2 - 0.6, 0));
+  layers.forEach(([rad, h, y], i) => add(T, new THREE.ConeGeometry(rad * 0.85, h, 32, 1), i % 2 ? green2 : green, 0, y + h / 2 - 0.6, 0));
   const tips = [];
   layers.forEach(([rad, h, y], li) => {
     const bot = y - 0.6;
-    for (const [frac, k, len, droop] of [[0, 7.5, 1.8, 0.45], [0.38, 6, 1.4, 0.6], [0.7, 5, 1.0, 0.75]]) {
-      const ring = rad * (1 - frac), n = Math.max(5, Math.round(ring * k));
+    for (const [frac, k, len, droop] of [[0, 8, 1.8, 0.35], [0.36, 6.5, 1.45, 0.45], [0.68, 5.5, 1.05, 0.55]]) {
+      const ring = rad * (1 - frac), n = Math.max(6, Math.round(ring * k));
       for (let i = 0; i < n; i++) {
-        const a = (i + r() * 0.5) / n * Math.PI * 2 + frac * 3, rr = ring * 0.82, dr = droop + (r() - 0.5) * 0.2;
+        const a = (i + r() * 0.4) / n * Math.PI * 2 + frac * 3, rr = ring * 0.78, dr = droop + (r() - 0.5) * 0.15;
         const dir = new THREE.Vector3(Math.cos(a) * Math.cos(dr), -Math.sin(dr) + 0.1, Math.sin(a) * Math.cos(dr)).normalize();
-        tips.push({ pos: new THREE.Vector3(Math.cos(a) * rr, bot + h * frac + 0.15, Math.sin(a) * rr), dir, len: len * (0.85 + r() * 0.3), li, frac });
+        tips.push({ pos: new THREE.Vector3(Math.cos(a) * rr, bot + h * frac + 0.15, Math.sin(a) * rr), dir, len: len * (0.88 + r() * 0.24), li, frac });
       }
     }
   });
-  const tipGeo = new THREE.ConeGeometry(0.42, 1, 7); tipGeo.translate(0, 0.5, 0);
-  const tipMesh = new THREE.InstancedMesh(tipGeo, std('#ffffff', 0.8), tips.length);
-  const snowMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 10, 8), std('#ffffff', 0.9), tips.length);
-  const shades = ['#2f8a4a', '#277a40', '#3a9a55', '#22703a', '#35914f'];
-  let ns = 0;
-  tips.forEach((t, i) => {
-    q.setFromUnitVectors(UP, t.dir); m4.compose(t.pos, q, sc.set(1, t.len, 1)); tipMesh.setMatrixAt(i, m4);
+  // each bough is a flat, drooping spray (wide sideways, thin top to bottom) with two smaller side sprays
+  const sprays = [];
+  for (const t of tips) {
+    sprays.push([t.pos, t.dir, t.len, 1]);
+    const side = new THREE.Vector3().crossVectors(t.dir, UP).normalize(), mid = t.pos.clone().addScaledVector(t.dir, t.len * 0.4);
+    for (const sgn of [-1, 1]) sprays.push([mid, t.dir.clone().addScaledVector(side, sgn * 0.7).normalize(), t.len * 0.55, 0.7]);
+  }
+  const boughGeo = new THREE.ConeGeometry(0.5, 1, 10, 1); boughGeo.translate(0, 0.5, 0);
+  const tipMesh = new THREE.InstancedMesh(boughGeo, std('#ffffff', 0.85, { map: boughTex, bumpMap: boughTex, bumpScale: 0.5 }), sprays.length);
+  const shades = ['#3f9652', '#33864a', '#4aa35d', '#2c7a40', '#3a8e4e'], basis = new THREE.Matrix4(), xA = new THREE.Vector3(), nA = new THREE.Vector3();
+  sprays.forEach(([p, d, len, wscale], i) => {
+    nA.copy(UP).addScaledVector(d, -UP.dot(d)).normalize(); xA.crossVectors(d, nA);
+    basis.makeBasis(xA, d, nA); q.setFromRotationMatrix(basis);
+    m4.compose(p, q, sc.set(wscale, len, 0.4 * wscale)); tipMesh.setMatrixAt(i, m4);
     tipMesh.setColorAt(i, col.set(shades[i % shades.length]));
-    if (r() < 0.22) { const p = t.pos.clone().addScaledVector(t.dir, t.len * 0.55); p.y += 0.16; m4.compose(p, q.identity(), sc.set(1, 0.45, 1)); snowMesh.setMatrixAt(ns++, m4); }
   });
-  snowMesh.count = ns; tipMesh.castShadow = tipMesh.receiveShadow = true; snowMesh.castShadow = true; T.add(tipMesh, snowMesh);
+  tipMesh.castShadow = tipMesh.receiveShadow = true; T.add(tipMesh);
   const surf = (rad, h, bot, Y) => rad * 0.92 * (1 - (Y - bot) / h);
   // draped garlands: gold tinsel and red beads swagging round the tiers
   const gold = std('#ffd23f', 0.25, { metalness: 0.75, emissive: '#7a5a00', emissiveIntensity: 0.2 });
