@@ -1214,7 +1214,17 @@ const ellTan = t => new THREE.Vector3(-TR.rx * Math.sin(t), 0, TR.rz * Math.cos(
   }
   for (let i = 0; i < 90; i++) { const t = i / 90 * Math.PI * 2, p = ell(t), tg = ellTan(t); const s = add(scene, new THREE.BoxGeometry(0.35, 0.12, 1.7), sleeperMat, p.x, 0.1, p.z); s.rotation.y = Math.atan2(-tg.z, tg.x); s.castShadow = false; }
 }
-function trainWheels(g, xs, mat) { for (const x of xs) for (const s of [-1, 1]) add(g, new THREE.CylinderGeometry(0.32, 0.32, 0.14, 18), mat, x, 0.42, s * 0.64).rotation.x = Math.PI / 2; }
+// wheels with crossed spokes and a hub on the outside face, so you can see them turn
+const spokeMat = std('#f4efe6', 0.4), hubMat = std('#26262b', 0.4);
+function trainWheels(g, xs, mat) {
+  g.userData.wheels = g.userData.wheels || [];
+  for (const x of xs) for (const s of [-1, 1]) {
+    const w = add(g, new THREE.CylinderGeometry(0.32, 0.32, 0.14, 18), mat, x, 0.42, s * 0.64); w.rotation.x = Math.PI / 2;
+    for (const r of [0, Math.PI / 2]) add(w, new THREE.BoxGeometry(0.5, 0.02, 0.07), spokeMat, 0, s * 0.072, 0).rotation.y = r;
+    add(w, new THREE.CylinderGeometry(0.08, 0.08, 0.04, 12), hubMat, 0, s * 0.085, 0);
+    g.userData.wheels.push(w);
+  }
+}
 function buildEngine() {
   const g = new THREE.Group(), red = std('#e2412e', 0.35), blue = std('#2c6fd1', 0.35), yel = std('#ffd23f', 0.35), blk = std('#26262b', 0.5);
   add(g, new RoundedBoxGeometry(2.4, 0.45, 1.2, 2, 0.1), blue, 0, 0.75, 0);
@@ -1287,6 +1297,10 @@ function updateExtras(dt, time, P) {
     m.scale.set(1, Math.max(0.01, hA.distanceTo(hB)), 1);
     m.quaternion.setFromUnitVectors(yUp, hB.sub(hA).normalize());
   });
+  // turn the wheels by how far the train rolled this frame
+  { const e = train.cars[0].position, moved = train.lastPos ? Math.hypot(e.x - train.lastPos.x, e.z - train.lastPos.z) : 0;
+    train.lastPos = (train.lastPos || new THREE.Vector3()).copy(e);
+    for (const c of train.cars) for (const w of c.userData.wheels || []) w.rotation.y -= moved / 0.32; }
   train.puffTimer -= dt;
   if (train.puffTimer <= 0) {
     train.puffTimer = 0.35;
