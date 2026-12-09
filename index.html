@@ -1846,6 +1846,11 @@ function resolve(p) {
 function groundAt(p) {
   let g = 0;
   for (const [a, b, c, d, top] of colliders) if (top <= p.y + 0.46 && p.x > a - 0.25 && p.x < b + 0.25 && p.z > c - 0.25 && p.z < d + 0.25) g = Math.max(g, top);
+  // the train track: she steps up onto the rails and walks over them instead of sinking through
+  if (p.y < 0.8) {
+    const t = Math.atan2((p.z - TR.cz) / TR.rz, (p.x - TR.cx) / TR.rx), e = ell(t);
+    if (Math.hypot(p.x - e.x, p.z - e.z) < 1.1) g = Math.max(g, 0.34);
+  }
   return g;
 }
 function camFree(x, y, z) {
