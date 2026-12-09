@@ -789,7 +789,15 @@ const TRACK = (() => {
   collider(-6.6, -1.4, 0.8, 4.2, 3.6);
   // crayons
   const r = rng(9);
-  ['#e63946', '#2a9d8f', '#ffbe0b', '#8d5fd3', '#f4a261'].forEach((c, i) => { const m = add(scene, new THREE.CylinderGeometry(0.2, 0.2, 2.2, 8), std(c, 0.5), 14 + r() * 4, 0.2, -6 + r() * 4); m.rotation.z = Math.PI / 2; m.rotation.y = r() * 3; });
+  // real-looking crayons spilled in a little fan: wax body, pointed tip, and a paper wrapper with dark bands
+  ['#e63946', '#2a9d8f', '#ffbe0b', '#8d5fd3', '#f4a261'].forEach((c, i) => {
+    const cr = new THREE.Group(); cr.position.set(15 + i * 0.95, 0.2, -4 + (r() - 0.5) * 0.6); cr.rotation.y = -0.5 + i * 0.25 + (r() - 0.5) * 0.15; scene.add(cr);
+    const wax = std(c, 0.45), paper = std(new THREE.Color(c).lerp(new THREE.Color('#ffffff'), 0.35), 0.8), band = std(new THREE.Color(c).multiplyScalar(0.45), 0.7);
+    add(cr, new THREE.CylinderGeometry(0.2, 0.2, 1.8, 16), wax).rotation.z = Math.PI / 2;
+    add(cr, new THREE.ConeGeometry(0.2, 0.45, 16), wax, 1.12, 0, 0).rotation.z = -Math.PI / 2;
+    add(cr, new THREE.CylinderGeometry(0.215, 0.215, 1.2, 16), paper, -0.15, 0, 0).rotation.z = Math.PI / 2;
+    for (const x of [-0.65, 0.35]) add(cr, new THREE.CylinderGeometry(0.22, 0.22, 0.08, 16), band, x, 0, 0).rotation.z = Math.PI / 2;
+  });
   // stacking rings
   const rx = -8, rz = 14;
   add(scene, new THREE.CylinderGeometry(0.3, 0.3, 4, 10), std('#ffbe0b', 0.4), rx, 2.4, rz);
