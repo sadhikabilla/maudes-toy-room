@@ -2032,7 +2032,7 @@ const xmas = { lights: [] };
   const surf = (rad, h, bot, Y) => rad * 0.85 * (1 - (Y - bot) / h);
   // draped garlands: gold tinsel and red beads swagging round the tiers
   const gold = std('#ffd23f', 0.25, { metalness: 0.75, emissive: '#7a5a00', emissiveIntensity: 0.2 });
-  const beadPts = [];
+  const beadPts = [], tinselCurves = [];
   layers.slice(0, 4).forEach(([rad, h, y], li) => {
     const bot = y - 0.6, N = Math.max(5, Math.round(rad * 1.6)), pts = [];
     for (let i = 0; i < 96; i++) {
@@ -2041,11 +2041,24 @@ const xmas = { lights: [] };
       pts.push(new THREE.Vector3(Math.cos(a) * R, Y, Math.sin(a) * R));
     }
     const curve = new THREE.CatmullRomCurve3(pts, true);
-    if (li % 2 === 0) add(T, new THREE.TubeGeometry(curve, 240, 0.11, 8, true), gold);
+    if (li % 2 === 0) tinselCurves.push(curve);
     else for (let i = 0; i < 110; i++) beadPts.push(curve.getPoint(i / 110));
   });
   const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 8, 6), std('#d4202f', 0.2, { metalness: 0.3 }), beadPts.length);
   beadPts.forEach((p, i) => beads.setMatrixAt(i, m4.makeTranslation(p.x, p.y, p.z))); beads.castShadow = true; T.add(beads);
+  // fluffy shimmering tinsel: lots of tiny silver and champagne strands sticking out every which way along the swag
+  {
+    const strands = [], tr = rng(41);
+    for (const cv of tinselCurves) { const n = Math.round(cv.getLength() * 34); for (let k = 0; k < n; k++) strands.push(cv.getPoint(k / n)); }
+    const tin = new THREE.InstancedMesh(new THREE.BoxGeometry(0.018, 0.24, 0.018), new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.9, roughness: 0.22, emissive: '#ffffff', emissiveIntensity: 0.06 }), strands.length);
+    const tq = new THREE.Quaternion(), te = new THREE.Euler(), tc = ['#eef1f6', '#f6e7c1', '#dfe6ef', '#fff4d6'];
+    strands.forEach((p, i) => {
+      te.set(tr() * 6.28, tr() * 6.28, tr() * 6.28); tq.setFromEuler(te);
+      m4.compose(sc.set(p.x + (tr() - 0.5) * 0.08, p.y + (tr() - 0.5) * 0.08, p.z + (tr() - 0.5) * 0.08), tq, new THREE.Vector3(1, 0.7 + tr() * 0.6, 1));
+      tin.setMatrixAt(i, m4); tin.setColorAt(i, col.set(tc[i % tc.length]));
+    });
+    T.add(tin);
+  }
   // ornaments with little gold caps and hooks; some are tall, some have a gold band, some are stars
   const cols = ['#e2412e', '#ffd23f', '#3c8ae0', '#ff7eb6', '#c0c6d4', '#8d5fd3', '#2fb7a8'];
   const lightCols = ['#ffe08a', '#ff6b6b', '#7fd0ff', '#9dff9a', '#ffb3ec'];
