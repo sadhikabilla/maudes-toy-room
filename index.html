@@ -356,6 +356,7 @@ function starShape(R, r, n = 5) {
 const starGeo = new THREE.ExtrudeGeometry(starShape(0.35, 0.15), { depth: 0.1, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 });
 starGeo.center();
 const colliders = [];
+let BED_C = null, bedSquash = 0; // the mattress collider, so the bed can be bouncy
 const NIGHT = { on: false, bulb: 1 };
 const collider = (x1, x2, z1, z2, h = 30, bot = 0) => colliders.push([Math.min(x1, x2), Math.max(x1, x2), Math.min(z1, z2), Math.max(z1, z2), h, bot]);
 
@@ -593,7 +594,7 @@ const wood = std('#b9733a', 0.55), woodLt = std('#e0a463', 0.55), white = std('#
 {
   const bx = -23.5, bz = -16, bw = 12, bl = 22;
   add(scene, new RoundedBoxGeometry(bw, 4.6, bl, 2, 0.3), std('#2a3f8f', 0.85), bx, 2.3, bz);
-  add(scene, new RoundedBoxGeometry(bw + 0.5, 2, bl + 0.4, 3, 0.6), (NIGHT.quiltMat = std('#ffffff', 0.9, { map: quiltTex, emissiveMap: quiltGlowTex, emissive: '#000000' })), bx, 5.4, bz + 0.2);
+  NIGHT.quiltMesh = add(scene, new RoundedBoxGeometry(bw + 0.5, 2, bl + 0.4, 3, 0.6), (NIGHT.quiltMat = std('#ffffff', 0.9, { map: quiltTex, emissiveMap: quiltGlowTex, emissive: '#000000' })), bx, 5.4, bz + 0.2);
   // puffy pillow: thick in the middle, tapering to soft thin edges and corners
   {
     const pg = new THREE.BoxGeometry(8, 1.5, 3.6, 32, 6, 16), pp = pg.attributes.position, v = new THREE.Vector3();
@@ -616,7 +617,7 @@ const wood = std('#b9733a', 0.55), woodLt = std('#e0a463', 0.55), white = std('#
     for (const y of ys) add(scene, new THREE.CylinderGeometry(0.3, 0.3, bw - 0.8, 10), wood, bx, y, z).rotation.z = Math.PI / 2;
     for (let i = 1; i < 7; i++) add(scene, new THREE.CylinderGeometry(0.16, 0.16, ys[1] - ys[0], 8), wood, bx - bw / 2 + 0.4 + i * (bw - 0.8) / 7, (ys[0] + ys[1]) / 2, z);
   }
-  collider(bx - bw / 2 - 0.4, bx + bw / 2 + 0.4, -27.8, -4.2, 6.5);
+  collider(bx - bw / 2 - 0.4, bx + bw / 2 + 0.4, -27.8, -4.2, 6.5); BED_C = colliders[colliders.length - 1];
   // headboard and footboard are solid too, so she can't walk through them when she's up on the bed
   collider(bx - bw / 2 - 0.9, bx + bw / 2 + 0.9, -27.9, -26.1, 13.9, 6.4);
   collider(bx - bw / 2 - 0.9, bx + bw / 2 + 0.9, -5.9, -4.1, 9.9, 6.4);
@@ -1825,7 +1826,7 @@ document.getElementById('jumpBtn').addEventListener('click', () => jump());
 document.getElementById('talkBtn').addEventListener('click', () => { if (dialog) advanceDialog(); else if (nearGift) openGift(); else if (nearToy) openDialog(nearToy); });
 document.getElementById('prompt').addEventListener('click', () => { if (nearGift) openGift(); else if (nearToy) openDialog(nearToy); });
 
-function jump() { if (state.onGround && !dialog) { state.vy = 10; state.onGround = false; sfx.jump(); } }
+function jump() { if (state.onGround && !dialog) { state.vy = 10; state.onGround = false; sfx.jump(); } else if (!dialog) state.boostT = 0.3; } // pressing jump just before landing on the bed bounces her higher
 
 /* ============ DIALOG + QUIZ ============ */
 const dEl = document.getElementById('dialog'), dName = document.getElementById('dname'), dText = document.getElementById('dtext'), dPort = document.getElementById('portrait'), dNext = document.getElementById('dnext'), dChoices = document.getElementById('choices');
@@ -1928,9 +1929,10 @@ function resolve(p) {
   }
   p.x = Math.max(-W + 0.9, Math.min(W - 0.9, p.x)); p.z = Math.max(-W + 0.9, Math.min(W - 0.9, p.z));
 }
+let groundIsBed = false;
 function groundAt(p) {
-  let g = 0;
-  for (const [a, b, c, d, top] of colliders) if (top <= p.y + 0.46 && p.x > a - 0.25 && p.x < b + 0.25 && p.z > c - 0.25 && p.z < d + 0.25) g = Math.max(g, top);
+  let g = 0; groundIsBed = false;
+  for (const col of colliders) { const [a, b, c, d, top] = col; if (top <= p.y + 0.46 && p.x > a - 0.25 && p.x < b + 0.25 && p.z > c - 0.25 && p.z < d + 0.25 && top > g) { g = top; groundIsBed = col === BED_C; } }
   // the train track: she steps up onto the rails and walks over them instead of sinking through
   if (p.y < 0.8) {
     const t = Math.atan2((p.z - TR.cz) / TR.rz, (p.x - TR.cx) / TR.rx), e = ell(t);
@@ -2406,7 +2408,15 @@ function update(dt, time) {
   resolve(P);
   const gnd = groundAt(P);
   state.vy -= 26 * dt; P.y += state.vy * dt;
-  if (P.y <= gnd) { if (!state.onGround && state.vy < -7) sfx.land(); P.y = gnd; state.vy = 0; state.onGround = true; } else if (P.y > gnd + 0.05) state.onGround = false;
+  state.boostT = Math.max(0, (state.boostT || 0) - dt);
+  if (P.y <= gnd && groundIsBed && state.started && !dialog && !giftOpen) {
+    // bouncy bed: she springs back up every time she lands; jump as she lands to go higher
+    const impact = -state.vy; P.y = gnd;
+    state.vy = Math.min(18, Math.max(7, impact * 0.85)) + (state.boostT > 0 ? 4 : 0);
+    state.boostT = 0; state.onGround = false; state.bedBase = gnd; bedSquash = Math.min(1, 0.4 + impact / 20);
+  } else if (P.y <= gnd) { if (!state.onGround && state.vy < -7) sfx.land(); P.y = gnd; state.vy = 0; state.onGround = true; state.bedBase = null; } else if (P.y > gnd + 0.05) state.onGround = false;
+  // the quilt squashes down a little on each bounce
+  bedSquash = Math.max(0, bedSquash - dt * 4); if (NIGHT.quiltMesh) NIGHT.quiltMesh.scale.y = 1 - 0.3 * bedSquash;
   if (moving) state.facing = angLerp(state.facing, Math.atan2(mx, mz), 1 - Math.exp(-12 * dt));
   // follow mode: ease the camera round behind her while she walks (not while the player is dragging)
   if (state.follow && moving && !drag && !dialog) state.yaw = angLerp(state.yaw, state.facing + Math.PI, 1 - Math.exp(-2.2 * dt));
@@ -2467,7 +2477,8 @@ function update(dt, time) {
     camTarget.set(0, 4, -4); camPos.set(Math.sin(a) * 31, 26 + Math.sin(time * 0.3) * 2, Math.cos(a) * 31 + 4);
     camera.position.copy(camPos); camera.lookAt(camTarget); return;
   }
-  const tgt = new THREE.Vector3(P.x, P.y + 1.7, P.z);
+  // while bouncing on the bed the camera only follows part of each bounce, so it doesn't jolt
+  const tgt = new THREE.Vector3(P.x, (state.bedBase != null ? state.bedBase + (P.y - state.bedBase) * 0.35 : P.y) + 1.7, P.z);
   camTarget.lerp(tgt, 1 - Math.exp(-12 * dt));
   const want = clearCam(camTarget, camSpot(camTarget, state.yaw, state.pitch, state.dist)).pos;
   camPos.lerp(want, 1 - Math.exp(-10 * dt));
