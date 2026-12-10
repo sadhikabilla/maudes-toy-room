@@ -1666,7 +1666,13 @@ function buildDino() {
   for (const s of [-1, 1]) { add(body, new THREE.SphereGeometry(0.48, 24, 18), green, s * 0.5, -0.15, 0.85); add(body, new THREE.SphereGeometry(0.52, 24, 18), green, s * 0.52, -0.1, -0.85); }
   // rounded scutes down the spine, and dark stripes across the back
   for (let i = 0; i <= 9; i++) { const z = 1.15 - i * 0.27, y = 0.85 * Math.sqrt(Math.max(0, 1 - (z / 1.55) ** 2)); add(body, new THREE.SphereGeometry(0.11, 14, 10), dark, 0, y + 0.03, z).scale.set(0.8, 0.9, 1.4); }
-  for (const z of [0.7, 0.2, -0.3, -0.8]) for (const s of [-1, 1]) { const st = add(body, new THREE.CapsuleGeometry(0.06, 0.5, 4, 10), dark, s * 0.47, 0.72, z); st.rotation.z = s * 1.07; }
+  // stripes follow the curve of the back exactly (traced along the body's surface), so they never lift off it
+  for (const z of [0.7, 0.2, -0.3, -0.8]) for (const s of [-1, 1]) {
+    const k = Math.sqrt(1 - (z / 1.55) ** 2), pts = [];
+    for (let j = 0; j <= 8; j++) { const th = 0.5 + j / 8 * 0.8; pts.push(new THREE.Vector3(s * 0.92 * k * Math.sin(th) * 0.99, 0.85 * k * Math.cos(th) * 0.99, z)); }
+    add(body, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.06, 8), dark);
+    for (const p of [pts[0], pts[8]]) add(body, new THREE.SphereGeometry(0.06, 10, 8), dark, p.x, p.y, p.z);
+  }
   // thick pillar legs with knee bulges, wide round feet and toenails (front legs taller)
   for (const [x, z, top] of [[-0.55, 0.9, 2.05], [0.55, 0.9, 2.05], [-0.58, -0.9, 1.75], [0.58, -0.9, 1.75]]) {
     add(g, new THREE.CylinderGeometry(0.34, 0.3, top, 28), green, x, top / 2, z);
