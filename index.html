@@ -1102,14 +1102,13 @@ poster(6.55, 10, 'castle-painting.jpg', [-6, 17, W - 0.05], Math.PI); // Maude's
   add(D, new THREE.CylinderGeometry(0.14, 0.18, 0.6, 14), brass, -dw / 2 + 0.7, 12.5, 0.95).rotation.x = Math.PI / 2;
   add(D, new THREE.SphereGeometry(0.45, 20, 16), brass, -dw / 2 + 0.7, 12.5, 1.32);
   for (const y of [4, 22]) add(D, new THREE.CylinderGeometry(0.18, 0.18, 1.6, 12), brass, dw / 2 - 0.1, y, 0.62);
-  // hanging name sign
+  // name sign stuck on the door
   const sign = canvasTex(400, 140, (g, w, h) => {
     g.fillStyle = '#f7b6cf'; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 26); g.fill();
     g.strokeStyle = '#ffffff'; g.lineWidth = 8; g.setLineDash([14, 10]); g.beginPath(); g.roundRect(18, 18, w - 36, h - 36, 18); g.stroke(); g.setLineDash([]);
     g.fillStyle = '#7a3f5a'; g.font = '900 62px Nunito, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText("Maude's room", w / 2, h / 2 + 4, w - 60);
   });
   const sg = add(D, new THREE.PlaneGeometry(5.6, 1.96), std('#ffffff', 0.7, { map: sign, side: THREE.DoubleSide }), 0, 18.6, 0.95); sg.castShadow = false;
-  for (const s2 of [-1, 1]) { const st = add(D, new THREE.CylinderGeometry(0.03, 0.03, 1.4, 6), std('#e9dcc0', 0.8), s2 * 1.6, 20.2, 0.9); st.rotation.z = s2 * -0.55; }
 }
 
 /* ============ BIGGER ROOM ============ */
