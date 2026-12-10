@@ -799,7 +799,7 @@ collider(24.3, 27.7, -19.7, -16.3, 4.6);
 // Orange race track: desk ramp, a corkscrew loop and the run-out, all one continuous piece
 const TRACK = (() => {
   const th = Math.PI / 2 - 0.35, d = new THREE.Vector3(-Math.cos(th), 0, Math.sin(th)), n = new THREE.Vector3(d.z, 0, -d.x);
-  const C = new THREE.Vector3(6.6, 2.7, -8.2), R = 2.2, w = 0.9, up = new THREE.Vector3(0, 1, 0);
+  const C = new THREE.Vector3(6.6, 2.7, -8.2), R = 2.2, w = 1.4, up = new THREE.Vector3(0, 1, 0);
   // the loop shifts sideways a little as it goes round, so the track comes out beside where it went in
   const at = a => C.clone().addScaledVector(d, R * Math.sin(a)).addScaledVector(up, -R * Math.cos(a)).addScaledVector(n, w * (a / (Math.PI * 2) - 0.5));
   const E = at(0), X = at(Math.PI * 2);
@@ -815,8 +815,8 @@ const TRACK = (() => {
   const cv = TRACK.curve, len = cv.getLength(), UPV = new THREE.Vector3(0, 1, 0);
   // ribbed plastic pipe: a groove every quarter unit along its length, frosted and only a little see-through
   const ribTex = canvasTex(64, 8, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#5a5a5a'); gr.addColorStop(0.25, '#ffffff'); gr.addColorStop(0.6, '#d0d0d0'); gr.addColorStop(1, '#5a5a5a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, [Math.round(len * 4), 1]);
-  const tubeMat = new THREE.MeshPhysicalMaterial({ color: '#7cc8f2', roughness: 0.3, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false, clearcoat: 0.8, clearcoatRoughness: 0.2, bumpMap: ribTex, bumpScale: 1.2, map: ribTex });
-  const tube = add(scene, new THREE.TubeGeometry(cv, 500, 0.38, 20, false), tubeMat); tube.castShadow = false; tube.renderOrder = 2;
+  const tubeMat = new THREE.MeshPhysicalMaterial({ color: '#7cc8f2', roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.2, bumpMap: ribTex, bumpScale: 1.2, map: ribTex });
+  add(scene, new THREE.TubeGeometry(cv, 700, 0.38, 24, false), tubeMat);
   const ringMats = ['#e63946', '#ffbe0b', '#3a86ff', '#2ecc71'].map(c => std(c, 0.35, { side: THREE.DoubleSide }));
   const segs = Math.round(len / 3.4); // longer tube sections between rings
   for (let k = 0; k <= segs; k++) {
