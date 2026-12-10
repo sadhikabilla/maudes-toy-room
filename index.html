@@ -2409,10 +2409,11 @@ function update(dt, time) {
   const gnd = groundAt(P);
   state.vy -= 26 * dt; P.y += state.vy * dt;
   state.boostT = Math.max(0, (state.boostT || 0) - dt);
-  if (P.y <= gnd && groundIsBed && state.started && !dialog && !giftOpen) {
-    // bouncy bed: she springs back up every time she lands; jump as she lands to go higher
+  if (P.y <= gnd && groundIsBed && state.started && !dialog && !giftOpen && (-state.vy > 5.5 || state.boostT > 0)) {
+    // bouncy bed: only when she jumps. Each landing springs her back up a bit lower until she settles;
+    // pressing jump again as she lands keeps her bouncing and sends her higher
     const impact = -state.vy; P.y = gnd;
-    state.vy = Math.min(18, Math.max(7, impact * 0.85)) + (state.boostT > 0 ? 4 : 0);
+    state.vy = state.boostT > 0 ? Math.min(18, impact * 0.9 + 4) : impact * 0.72;
     state.boostT = 0; state.onGround = false; state.bedBase = gnd; bedSquash = Math.min(1, 0.4 + impact / 20);
   } else if (P.y <= gnd) { if (!state.onGround && state.vy < -7) sfx.land(); P.y = gnd; state.vy = 0; state.onGround = true; state.bedBase = null; } else if (P.y > gnd + 0.05) state.onGround = false;
   // the quilt squashes down a little on each bounce
