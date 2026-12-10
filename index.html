@@ -816,7 +816,7 @@ const TRACK = (() => {
   const tubeMat = new THREE.MeshPhysicalMaterial({ color: '#cdeeff', roughness: 0.08, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, clearcoat: 1 });
   const tube = add(scene, new THREE.TubeGeometry(cv, 500, 0.38, 20, false), tubeMat); tube.castShadow = false; tube.renderOrder = 2;
   const ringMats = ['#e63946', '#ffbe0b', '#3a86ff', '#2ecc71'].map(c => std(c, 0.35, { side: THREE.DoubleSide }));
-  const segs = Math.round(len / 1.7);
+  const segs = Math.round(len / 3.4); // longer tube sections between rings
   for (let k = 0; k <= segs; k++) {
     const u = k / segs, p = cv.getPointAt(u), T = cv.getTangentAt(u), end = k === 0 || k === segs;
     const ring = add(scene, new THREE.CylinderGeometry(0.47, 0.47, end ? 0.4 : 0.3, 24, 1, !end), ringMats[k % ringMats.length], p.x, p.y, p.z);
