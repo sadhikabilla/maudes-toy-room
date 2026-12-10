@@ -1080,6 +1080,39 @@ poster(7, 9.5, (g, w, h) => { // concert poster (original fan-style art, plain l
 }, [W - 0.05, 13, 6.6], -Math.PI / 2, '#1a1a1f').parent.scale.setScalar(0.72); // shown a bit smaller
 poster(6.55, 10, 'castle-painting.jpg', [-6, 17, W - 0.05], Math.PI); // Maude's castle painting (south wall)
 
+// a real-size bedroom door on the south wall: painted panel door in a white frame, brass knob, and a name sign
+{
+  const D = new THREE.Group(); D.position.set(6, 0, W - 0.05); D.rotation.y = Math.PI; scene.add(D);
+  const paint = std('#fdf3ea', 0.5), trimM = std('#ffffff', 0.45), brass = std('#d9b45a', 0.25, { metalness: 0.8 });
+  const dw = 11, dh = 26;
+  // the door slab, with a dark gap at the bottom
+  add(D, new THREE.BoxGeometry(dw, dh - 0.3, 0.4), paint, 0, dh / 2 + 0.15, 0.4);
+  add(D, new THREE.BoxGeometry(dw, 0.3, 0.1), std('#2a1a10', 0.9), 0, 0.15, 0.25);
+  // six raised panels
+  for (const [cx, cy, pw, ph] of [[-2.3, 20.2, 3.6, 7.4], [2.3, 20.2, 3.6, 7.4], [-2.3, 11.9, 3.6, 7.4], [2.3, 11.9, 3.6, 7.4], [-2.3, 4.4, 3.6, 5.4], [2.3, 4.4, 3.6, 5.4]]) {
+    add(D, new RoundedBoxGeometry(pw, ph, 0.22, 2, 0.08), paint, cx, cy, 0.66);
+    add(D, new RoundedBoxGeometry(pw - 0.8, ph - 0.8, 0.14, 2, 0.06), std('#f8eadd', 0.5), cx, cy, 0.8);
+  }
+  // white frame around it
+  add(D, new THREE.BoxGeometry(1.1, dh + 1.1, 0.6), trimM, -dw / 2 - 0.55, (dh + 1.1) / 2, 0.3);
+  add(D, new THREE.BoxGeometry(1.1, dh + 1.1, 0.6), trimM, dw / 2 + 0.55, (dh + 1.1) / 2, 0.3);
+  add(D, new THREE.BoxGeometry(dw + 2.2, 1.1, 0.6), trimM, 0, dh + 0.55, 0.3);
+  // brass knob and hinges
+  add(D, new THREE.CylinderGeometry(0.42, 0.42, 0.12, 24), brass, -dw / 2 + 0.7, 12.5, 0.66).rotation.x = Math.PI / 2;
+  add(D, new THREE.CylinderGeometry(0.14, 0.18, 0.6, 14), brass, -dw / 2 + 0.7, 12.5, 0.95).rotation.x = Math.PI / 2;
+  add(D, new THREE.SphereGeometry(0.45, 20, 16), brass, -dw / 2 + 0.7, 12.5, 1.32);
+  for (const y of [4, 22]) add(D, new THREE.CylinderGeometry(0.18, 0.18, 1.6, 12), brass, dw / 2 - 0.1, y, 0.62);
+  // hanging name sign
+  const sign = canvasTex(400, 140, (g, w, h) => {
+    g.fillStyle = '#f7b6cf'; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 26); g.fill();
+    g.strokeStyle = '#ffffff'; g.lineWidth = 8; g.setLineDash([14, 10]); g.beginPath(); g.roundRect(18, 18, w - 36, h - 36, 18); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#7a3f5a'; g.font = '900 62px Nunito, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText("Maude's room", w / 2, h / 2 + 4, w - 60);
+  });
+  const sg = add(D, new THREE.PlaneGeometry(5.6, 1.96), std('#ffffff', 0.7, { map: sign, side: THREE.DoubleSide }), 0, 18.6, 0.95); sg.castShadow = false;
+  for (const s2 of [-1, 1]) { const st = add(D, new THREE.CylinderGeometry(0.03, 0.03, 1.4, 6), std('#e9dcc0', 0.8), s2 * 1.6, 20.2, 0.9); st.rotation.z = s2 * -0.55; }
+  add(D, new THREE.SphereGeometry(0.12, 10, 8), brass, 0, 20.75, 0.9);
+}
+
 /* ============ BIGGER ROOM ============ */
 // everything built so far (walls, furniture, decor, sunbeam) is scaled up; toys and the player keep their size
 const ROOM_S = 1.35;
