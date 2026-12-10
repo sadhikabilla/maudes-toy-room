@@ -810,10 +810,32 @@ const TRACK = (() => {
   return { curve: new THREE.CatmullRomCurve3(pts, false, 'centripetal'), C, R, d, n, w };
 })();
 {
-  const om = std('#ff8a1f', 0.35), post = std('#ffb35c', 0.45);
-  add(scene, new THREE.TubeGeometry(TRACK.curve, 420, 0.3, 12), om);
-  for (const t of [0, 1]) add(scene, new THREE.SphereGeometry(0.3, 14, 10), om, ...TRACK.curve.getPoint(t).toArray());
-  // posts holding the ramp up, and a floor clip holding the loop
+  // built like the toy train track: two silver rails on wooden sleepers, following the ramp, the loop and the run-out
+  const railMat = std('#9aa4b1', 0.3, { metalness: 0.8 }), sleeperMat = std('#8a5a34', 0.7), post = std('#8a5a34', 0.6), bufferMat = std('#e2412e', 0.4);
+  const cv = TRACK.curve, N = 360, UPV = new THREE.Vector3(0, 1, 0), samples = [];
+  let side = null;
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, p = cv.getPointAt(u), T = cv.getTangentAt(u), sd = new THREE.Vector3().crossVectors(T, UPV);
+    // keep the rails on the same side all the way round the loop (no flipping when the track points straight up)
+    if (sd.length() > 0.3) { sd.normalize(); if (side && sd.dot(side) < 0) sd.negate(); side = sd; } else sd.copy(side);
+    const nrm = new THREE.Vector3().crossVectors(side, T).normalize(); // "up" for the track: toward the inside of the loop
+    samples.push({ p, T, side: side.clone(), nrm });
+  }
+  for (const off of [-0.41, 0.41]) {
+    const pts = samples.map(s2 => s2.p.clone().addScaledVector(s2.side, off).addScaledVector(s2.nrm, 0.05));
+    add(scene, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 600, 0.06, 6), railMat).castShadow = false;
+  }
+  const len = cv.getLength(), count = Math.floor(len / 0.57), basis = new THREE.Matrix4(), negT = new THREE.Vector3();
+  for (let k = 0; k <= count; k++) {
+    const sp = samples[Math.round(k / count * N)];
+    const b = add(scene, new THREE.BoxGeometry(1.26, 0.09, 0.26), sleeperMat, ...sp.p.clone().addScaledVector(sp.nrm, -0.04).toArray());
+    basis.makeBasis(sp.side, sp.nrm, negT.copy(sp.T).negate()); b.quaternion.setFromRotationMatrix(basis);
+  }
+  // a red buffer stop at the end of the run-out
+  { const e = samples[N], g2 = new THREE.Group(); g2.position.copy(e.p).addScaledVector(e.T, 0.3); g2.quaternion.setFromRotationMatrix(basis.makeBasis(e.side, e.nrm, negT.copy(e.T).negate())); scene.add(g2);
+    add(g2, new RoundedBoxGeometry(1.3, 0.7, 0.4, 2, 0.08), bufferMat, 0, 0.3, 0);
+    for (const sx of [-0.4, 0.4]) add(g2, new THREE.CylinderGeometry(0.12, 0.12, 0.3, 12), std('#26262b', 0.5), sx, 0.4, 0.3).rotation.x = Math.PI / 2; }
+  // wooden posts holding the ramp up, and a wooden base holding the loop
   for (const [x, y, z] of [[10.5, 7, -19], [9, 2.5, -15]]) { add(scene, new THREE.CylinderGeometry(0.18, 0.18, y - 0.3, 10), post, x, (y - 0.3) / 2, z); add(scene, new THREE.CylinderGeometry(0.6, 0.6, 0.15, 16), post, x, 0.075, z); }
   const clip = add(scene, new THREE.BoxGeometry(1.6, 0.12, 3.2), post, TRACK.C.x, 0.06, TRACK.C.z); clip.rotation.y = Math.atan2(TRACK.d.x, TRACK.d.z);
 }
@@ -2135,6 +2157,7 @@ const xmas = { lights: [] };
   const cols = ['#e2412e', '#ffd23f', '#3c8ae0', '#ff7eb6', '#c0c6d4', '#8d5fd3', '#2fb7a8'];
   const lightCols = ['#ffe08a', '#ff6b6b', '#7fd0ff', '#9dff9a', '#ffb3ec'];
   const capMat = std('#e8c25a', 0.3, { metalness: 0.8 });
+  const lightSocket = std('#1f3a26', 0.6);
   // every ornament hangs from a real branch tip, spaced apart so none float in the air or bump into each other
   const used = [];
   const hangSpot = (li, minD) => {
@@ -2160,11 +2183,13 @@ const xmas = { lights: [] };
       add(o, new THREE.CylinderGeometry(s * 0.28, s * 0.28, s * 0.25, 10), capMat, 0, 0, 0);
       add(o, new THREE.TorusGeometry(s * 0.14, s * 0.04, 6, 10), capMat, 0, s * 0.2, 0);
     }
+    // fairy-light bulbs clipped onto the branches: each sits on top of a bough near its tip, in a little dark socket
+    const mine = tips.filter(t => t.li === li);
     for (let i = 0; i < n * 2; i++) {
-      const a = (i / (n * 2)) * Math.PI * 2 + li, t = 0.15 + ((i * 0.37) % 0.75), yy = y - 0.6 + h * t, rr = surf(rad, h, y - 0.6, yy) + 0.35;
-      const c = lightCols[i % lightCols.length];
-      const m = std(c, 0.3, { emissive: c, emissiveIntensity: 1 });
-      add(T, new THREE.SphereGeometry(0.13, 10, 8), m, Math.cos(a) * rr, yy, Math.sin(a) * rr).castShadow = false;
+      const t = mine[Math.floor(r() * mine.length)], p = t.pos.clone().addScaledVector(t.dir, t.len * (0.45 + r() * 0.4));
+      const c = lightCols[i % lightCols.length], m = std(c, 0.3, { emissive: c, emissiveIntensity: 1 });
+      add(T, new THREE.CylinderGeometry(0.06, 0.06, 0.08, 8), lightSocket, p.x, p.y + 0.07, p.z).castShadow = false;
+      add(T, new THREE.SphereGeometry(0.09, 10, 8), m, p.x, p.y + 0.18, p.z).scale.set(0.85, 1.35, 0.85);
       xmas.lights.push(m);
     }
   });
