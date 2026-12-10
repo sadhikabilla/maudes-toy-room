@@ -796,52 +796,66 @@ collider(24.3, 27.7, -19.7, -16.3, 4.6);
   // rug alpha: draw ellipse only — use the texture's transparent corners
 }
 
-// Orange race track: desk ramp, a corkscrew loop and the run-out, all one continuous piece
-const TRACK = (() => {
-  const th = Math.PI / 2 - 0.35, d = new THREE.Vector3(-Math.cos(th), 0, Math.sin(th)), n = new THREE.Vector3(d.z, 0, -d.x);
-  const C = new THREE.Vector3(6.6, 2.45, -8.2), R = 2.2, w = 0.9, up = new THREE.Vector3(0, 1, 0);
-  // the loop shifts sideways a little as it goes round, so the track comes out beside where it went in
-  const at = a => C.clone().addScaledVector(d, R * Math.sin(a)).addScaledVector(up, -R * Math.cos(a)).addScaledVector(n, w * (a / (Math.PI * 2) - 0.5));
-  const E = at(0), X = at(Math.PI * 2);
-  const pts = [[15.5, 10.49, -28.4], [14.2, 10.49, -26.5], [12.6, 10.49, -24.1], [11.6, 10.45, -22.2], [11.0, 9.7, -21.2], [10.5, 7, -19], [9, 2.5, -15], [8, 0.25, -12.5]].map(p => new THREE.Vector3(...p));
-  pts.push(E.clone().addScaledVector(d, -2), E.clone().addScaledVector(d, -1));
-  for (let i = 0; i <= 36; i++) pts.push(at(i / 36 * Math.PI * 2));
-  pts.push(X.clone().addScaledVector(d, 1), X.clone().addScaledVector(d, 2.2), X.clone().addScaledVector(d, 3.2));
-  return { curve: new THREE.CatmullRomCurve3(pts, false, 'centripetal'), C, R, d, n, w };
-})();
+// Marble run next to the desk: marbles start in a cup on the desk, roll down a feeder chute,
+// then zig-zag down five wooden chutes on a pegboard and drop into a tray, then start again
+const MARBLES = { path: [], len: 0, balls: [] };
 {
-  // built like the toy train track: two silver rails on wooden sleepers, following the ramp, the loop and the run-out
-  const railMat = std('#9aa4b1', 0.3, { metalness: 0.8 }), sleeperMat = std('#8a5a34', 0.7), post = std('#8a5a34', 0.6), bufferMat = std('#e2412e', 0.4);
-  const cv = TRACK.curve, N = 360, UPV = new THREE.Vector3(0, 1, 0), samples = [];
-  let side = null;
-  for (let i = 0; i <= N; i++) {
-    const u = i / N, p = cv.getPointAt(u), T = cv.getTangentAt(u), sd = new THREE.Vector3().crossVectors(T, UPV);
-    // keep the rails on the same side all the way round the loop (no flipping when the track points straight up)
-    if (sd.length() > 0.3) { sd.normalize(); if (side && sd.dot(side) < 0) sd.negate(); side = sd; } else sd.copy(side);
-    const nrm = new THREE.Vector3().crossVectors(side, T).normalize(); // "up" for the track: toward the inside of the loop
-    samples.push({ p, T, side: side.clone(), nrm });
+  const wood = std('#d9a066', 0.55), woodDk = std('#a8662f', 0.55), board = std('#f1dcc0', 0.7);
+  const Z = -22.9, XL = 5.4, XR = 9.0, R = 0.25;
+  // U-shaped wooden chute between two points (marble centre line is R + 0.08 above the chute floor)
+  const chute = (a, b, withEnds) => {
+    const g = new THREE.Group(), d = new THREE.Vector3().subVectors(b, a), len = d.length();
+    g.position.copy(a).add(b).multiplyScalar(0.5); scene.add(g);
+    g.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), d.clone().normalize());
+    add(g, new THREE.BoxGeometry(len + 0.3, 0.08, 0.72), wood, 0, 0, 0);
+    for (const s of [-1, 1]) add(g, new THREE.BoxGeometry(len + 0.3, 0.32, 0.07), woodDk, 0, 0.16, s * 0.36);
+    if (withEnds) add(g, new THREE.BoxGeometry(0.07, 0.32, 0.72), woodDk, -(len + 0.3) / 2, 0.16, 0);
+  };
+  const P = (x, y, z) => new THREE.Vector3(x, y, z), path = MARBLES.path, up = R + 0.08;
+  // marble cup and feeder chute on top of the desk, sloping off its corner toward the first chute
+  const cupPos = P(11.8, 10.4, -24.8);
+  add(scene, new THREE.CylinderGeometry(0.75, 0.6, 0.5, 24, 1, true), std('#3a86ff', 0.4, { side: THREE.DoubleSide }), cupPos.x, cupPos.y + 0.25, cupPos.z);
+  add(scene, new THREE.CylinderGeometry(0.6, 0.6, 0.05, 24), std('#3a86ff', 0.4), cupPos.x, cupPos.y + 0.03, cupPos.z);
+  const f0 = P(11.2, 10.62, -24.3), f1 = P(9.2, 10.36, -23.0);
+  chute(f0, f1, true);
+  add(scene, new THREE.CylinderGeometry(0.06, 0.06, 0.5, 8), woodDk, f1.x, f1.y - 0.25, f1.z); // little prop off the desk corner
+  path.push(P(cupPos.x, cupPos.y + 0.35, cupPos.z), f0.clone().setY(f0.y + up), f1.clone().setY(f1.y + up));
+  // five zig-zag chutes down the board
+  for (let i = 0; i < 5; i++) {
+    const ys = 9.9 - i * 1.98, ye = ys - 1.6, fromRight = i % 2 === 0;
+    const a = P(fromRight ? XR : XL, ys, Z), b = P(fromRight ? XL : XR, ye, Z);
+    chute(a, b, true);
+    path.push(a.clone().setY(ys + up), b.clone().setY(ye + up));
   }
-  for (const off of [-0.41, 0.41]) {
-    const pts = samples.map(s2 => s2.p.clone().addScaledVector(s2.side, off).addScaledVector(s2.nrm, 0.05));
-    add(scene, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 600, 0.06, 6), railMat).castShadow = false;
+  // catch tray on the floor
+  const tray = P(4.2, 0.0, Z);
+  add(scene, new THREE.BoxGeometry(1.9, 0.12, 1.0), woodDk, tray.x, 0.06, tray.z);
+  for (const [dx, dz, w, dd] of [[0, -0.48, 1.9, 0.06], [0, 0.48, 1.9, 0.06], [-0.92, 0, 0.06, 1.0]]) add(scene, new THREE.BoxGeometry(w, 0.3, dd), woodDk, tray.x + dx, 0.2, tray.z + dz);
+  path.push(P(XL - 0.5, 0.12 + R, Z), P(tray.x - 0.6, 0.12 + R, Z));
+  // pegboard backing with feet
+  add(scene, new THREE.BoxGeometry(5.6, 10.6, 0.25), board, (XL + XR) / 2, 5.3, Z - 0.5);
+  for (const x of [XL - 0.4, XR + 0.4]) add(scene, new THREE.BoxGeometry(0.3, 0.25, 1.4), woodDk, x, 0.12, Z);
+  for (let x = XL - 0.2; x <= XR + 0.2; x += 0.9) for (let y = 0.8; y < 10.4; y += 0.9) add(scene, new THREE.CylinderGeometry(0.05, 0.05, 0.02, 8), woodDk, x, y, Z - 0.37).rotation.x = Math.PI / 2;
+  collider(XL - 0.7, XR + 0.7, Z - 0.7, Z + 0.5, 10.6);
+  collider(tray.x - 1.0, tray.x + 1.0, Z - 0.55, Z + 0.55, 0.4);
+  // glassy marbles spaced along the run
+  const cols = ['#3a86ff', '#e63946', '#2ecc71', '#ffbe0b', '#c77dff'];
+  for (let i = 1; i < path.length; i++) MARBLES.len += path[i].distanceTo(path[i - 1]);
+  cols.forEach((c, i) => {
+    const m = add(scene, new THREE.SphereGeometry(R, 24, 18), new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.05, clearcoat: 1, metalness: 0.1 }));
+    MARBLES.balls.push({ m, s: i / cols.length * MARBLES.len });
+  });
+}
+function updateMarbles(dt) {
+  const { path, len } = MARBLES;
+  for (const b of MARBLES.balls) {
+    b.s = (b.s + dt * 2.4) % len;
+    let s = b.s, i = 1;
+    while (i < path.length - 1 && s > path[i].distanceTo(path[i - 1])) { s -= path[i].distanceTo(path[i - 1]); i++; }
+    const a = path[i - 1], c = path[i], seg = a.distanceTo(c), t = Math.min(1, s / seg);
+    b.m.position.lerpVectors(a, c, t);
+    b.m.rotation.z -= dt * 6;
   }
-  const len = cv.getLength(), count = Math.floor(len / 0.57), basis = new THREE.Matrix4(), negT = new THREE.Vector3();
-  for (let k = 0; k <= count; k++) {
-    const sp = samples[Math.round(k / count * N)];
-    const b = add(scene, new THREE.BoxGeometry(1.26, 0.09, 0.26), sleeperMat, ...sp.p.clone().addScaledVector(sp.nrm, -0.04).toArray());
-    basis.makeBasis(sp.side, sp.nrm, negT.copy(sp.T).negate()); b.quaternion.setFromRotationMatrix(basis);
-  }
-  // a red buffer stop at the start, on top of the desk
-  { const e = samples[0], g2 = new THREE.Group(); g2.position.copy(e.p).addScaledVector(e.T, -0.3); g2.quaternion.setFromRotationMatrix(basis.makeBasis(e.side.clone().negate(), e.nrm, e.T)); scene.add(g2);
-    add(g2, new RoundedBoxGeometry(1.3, 0.7, 0.4, 2, 0.08), bufferMat, 0, 0.3, 0);
-    for (const sx of [-0.4, 0.4]) add(g2, new THREE.CylinderGeometry(0.12, 0.12, 0.3, 12), std('#26262b', 0.5), sx, 0.4, 0.3).rotation.x = Math.PI / 2; }
-  // a red buffer stop at the end of the run-out
-  { const e = samples[N], g2 = new THREE.Group(); g2.position.copy(e.p).addScaledVector(e.T, 0.3); g2.quaternion.setFromRotationMatrix(basis.makeBasis(e.side, e.nrm, negT.copy(e.T).negate())); scene.add(g2);
-    add(g2, new RoundedBoxGeometry(1.3, 0.7, 0.4, 2, 0.08), bufferMat, 0, 0.3, 0);
-    for (const sx of [-0.4, 0.4]) add(g2, new THREE.CylinderGeometry(0.12, 0.12, 0.3, 12), std('#26262b', 0.5), sx, 0.4, 0.3).rotation.x = Math.PI / 2; }
-  // wooden posts holding the ramp up, and a wooden base holding the loop
-  for (const [x, y, z] of [[10.5, 7, -19], [9, 2.5, -15]]) { add(scene, new THREE.CylinderGeometry(0.18, 0.18, y - 0.3, 10), post, x, (y - 0.3) / 2, z); add(scene, new THREE.CylinderGeometry(0.6, 0.6, 0.15, 16), post, x, 0.075, z); }
-  const clip = add(scene, new THREE.BoxGeometry(1.6, 0.12, 3.2), post, TRACK.C.x, 0.06, TRACK.C.z); clip.rotation.y = Math.atan2(TRACK.d.x, TRACK.d.z);
 }
 
 // Floor clutter: blocks, ball, fire-truck style toy car, crayons, rings
@@ -1123,17 +1137,6 @@ const ROOM_S = 1.35;
     }
     collider(x0, x1, -10.5, -7.5, top);
   }
-}
-
-/* ============ SOLID RACE TRACK (loop + ramp) ============ */
-{
-  const S = ROOM_S, { C, R, d, n, w } = TRACK;
-  // the loop stands upright: block its whole footprint from the floor to its top, so you can't walk or jump through it
-  for (let k = -R - 0.3; k <= R + 0.31; k += 0.5) for (const o of [-w / 2, 0, w / 2]) { const x = (C.x + d.x * k + n.x * o) * S, z = (C.z + d.z * k + n.z * o) * S; collider(x - 0.4, x + 0.4, z - 0.4, z + 0.4, (C.y + R + 0.3) * S); }
-  // ramp and run-out: solid where they are, but you can walk under the high part or hop over the low part
-  const cv = TRACK.curve, steps = Math.ceil(cv.getLength() * S / 0.45);
-  for (let i = 0; i <= steps; i++) { const p = cv.getPoint(i / steps).multiplyScalar(S); collider(p.x - 0.42, p.x + 0.42, p.z - 0.42, p.z + 0.42, p.y + 0.42, Math.max(0, p.y - 0.42)); }
-  for (const [x, y, z] of [[10.5, 7, -19], [9, 2.5, -15]]) collider((x - 0.3) * S, (x + 0.3) * S, (z - 0.3) * S, (z + 0.3) * S, y * S);
 }
 
 // Christmas mode lives in this group; it stays hidden until every gold button is found
@@ -2502,6 +2505,7 @@ function update(dt, time) {
   updateTree(time);
   updateClock();
   updateXmas(dt, time);
+  updateMarbles(dt);
 
   // dust
   const arr = dust.pts.geometry.attributes.position.array;
