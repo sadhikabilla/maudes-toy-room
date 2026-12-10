@@ -799,49 +799,33 @@ collider(24.3, 27.7, -19.7, -16.3, 4.6);
 // Orange race track: desk ramp, a corkscrew loop and the run-out, all one continuous piece
 const TRACK = (() => {
   const th = Math.PI / 2 - 0.35, d = new THREE.Vector3(-Math.cos(th), 0, Math.sin(th)), n = new THREE.Vector3(d.z, 0, -d.x);
-  const C = new THREE.Vector3(6.6, 2.45, -8.2), R = 2.2, w = 0.9, up = new THREE.Vector3(0, 1, 0);
+  const C = new THREE.Vector3(6.6, 2.7, -8.2), R = 2.2, w = 0.9, up = new THREE.Vector3(0, 1, 0);
   // the loop shifts sideways a little as it goes round, so the track comes out beside where it went in
   const at = a => C.clone().addScaledVector(d, R * Math.sin(a)).addScaledVector(up, -R * Math.cos(a)).addScaledVector(n, w * (a / (Math.PI * 2) - 0.5));
   const E = at(0), X = at(Math.PI * 2);
-  const pts = [[15.5, 10.49, -28.4], [14.2, 10.49, -26.5], [12.6, 10.49, -24.1], [11.6, 10.45, -22.2], [11.0, 9.7, -21.2], [10.5, 7, -19], [9, 2.5, -15], [8, 0.25, -12.5]].map(p => new THREE.Vector3(...p));
+  const pts = [[15.5, 10.9, -28.4], [14.2, 10.9, -26.5], [12.6, 10.9, -24.1], [11.6, 10.85, -22.2], [11.0, 10.0, -21.2], [10.5, 7, -19], [9, 2.6, -15], [8, 0.5, -12.5]].map(p => new THREE.Vector3(...p));
   pts.push(E.clone().addScaledVector(d, -2), E.clone().addScaledVector(d, -1));
   for (let i = 0; i <= 36; i++) pts.push(at(i / 36 * Math.PI * 2));
   pts.push(X.clone().addScaledVector(d, 1), X.clone().addScaledVector(d, 2.2), X.clone().addScaledVector(d, 3.2));
   return { curve: new THREE.CatmullRomCurve3(pts, false, 'centripetal'), C, R, d, n, w };
 })();
 {
-  // built like the toy train track: two silver rails on wooden sleepers, following the ramp, the loop and the run-out
-  const railMat = std('#9aa4b1', 0.3, { metalness: 0.8 }), sleeperMat = std('#8a5a34', 0.7), post = std('#8a5a34', 0.6), bufferMat = std('#e2412e', 0.4);
-  const cv = TRACK.curve, N = 360, UPV = new THREE.Vector3(0, 1, 0), samples = [];
-  let side = null;
-  for (let i = 0; i <= N; i++) {
-    const u = i / N, p = cv.getPointAt(u), T = cv.getTangentAt(u), sd = new THREE.Vector3().crossVectors(T, UPV);
-    // keep the rails on the same side all the way round the loop (no flipping when the track points straight up)
-    if (sd.length() > 0.3) { sd.normalize(); if (side && sd.dot(side) < 0) sd.negate(); side = sd; } else sd.copy(side);
-    const nrm = new THREE.Vector3().crossVectors(side, T).normalize(); // "up" for the track: toward the inside of the loop
-    samples.push({ p, T, side: side.clone(), nrm });
+  // a connect-together tube toy: see-through plastic tube sections snapped together with bright rings,
+  // starting on the desk, swooping down, round a loop and out along the floor
+  const cv = TRACK.curve, len = cv.getLength(), UPV = new THREE.Vector3(0, 1, 0);
+  const tubeMat = new THREE.MeshPhysicalMaterial({ color: '#cdeeff', roughness: 0.08, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, clearcoat: 1 });
+  const tube = add(scene, new THREE.TubeGeometry(cv, 500, 0.38, 20, false), tubeMat); tube.castShadow = false; tube.renderOrder = 2;
+  const ringMats = ['#e63946', '#ffbe0b', '#3a86ff', '#2ecc71'].map(c => std(c, 0.35, { side: THREE.DoubleSide }));
+  const segs = Math.round(len / 1.7);
+  for (let k = 0; k <= segs; k++) {
+    const u = k / segs, p = cv.getPointAt(u), T = cv.getTangentAt(u), end = k === 0 || k === segs;
+    const ring = add(scene, new THREE.CylinderGeometry(0.47, 0.47, end ? 0.4 : 0.3, 24, 1, !end), ringMats[k % ringMats.length], p.x, p.y, p.z);
+    ring.quaternion.setFromUnitVectors(UPV, T);
   }
-  for (const off of [-0.41, 0.41]) {
-    const pts = samples.map(s2 => s2.p.clone().addScaledVector(s2.side, off).addScaledVector(s2.nrm, 0.05));
-    add(scene, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 600, 0.06, 6), railMat).castShadow = false;
-  }
-  const len = cv.getLength(), count = Math.floor(len / 0.57), basis = new THREE.Matrix4(), negT = new THREE.Vector3();
-  for (let k = 0; k <= count; k++) {
-    const sp = samples[Math.round(k / count * N)];
-    const b = add(scene, new THREE.BoxGeometry(1.26, 0.09, 0.26), sleeperMat, ...sp.p.clone().addScaledVector(sp.nrm, -0.04).toArray());
-    basis.makeBasis(sp.side, sp.nrm, negT.copy(sp.T).negate()); b.quaternion.setFromRotationMatrix(basis);
-  }
-  // a red buffer stop at the start, on top of the desk
-  { const e = samples[0], g2 = new THREE.Group(); g2.position.copy(e.p).addScaledVector(e.T, -0.3); g2.quaternion.setFromRotationMatrix(basis.makeBasis(e.side.clone().negate(), e.nrm, e.T)); scene.add(g2);
-    add(g2, new RoundedBoxGeometry(1.3, 0.7, 0.4, 2, 0.08), bufferMat, 0, 0.3, 0);
-    for (const sx of [-0.4, 0.4]) add(g2, new THREE.CylinderGeometry(0.12, 0.12, 0.3, 12), std('#26262b', 0.5), sx, 0.4, 0.3).rotation.x = Math.PI / 2; }
-  // a red buffer stop at the end of the run-out
-  { const e = samples[N], g2 = new THREE.Group(); g2.position.copy(e.p).addScaledVector(e.T, 0.3); g2.quaternion.setFromRotationMatrix(basis.makeBasis(e.side, e.nrm, negT.copy(e.T).negate())); scene.add(g2);
-    add(g2, new RoundedBoxGeometry(1.3, 0.7, 0.4, 2, 0.08), bufferMat, 0, 0.3, 0);
-    for (const sx of [-0.4, 0.4]) add(g2, new THREE.CylinderGeometry(0.12, 0.12, 0.3, 12), std('#26262b', 0.5), sx, 0.4, 0.3).rotation.x = Math.PI / 2; }
-  // wooden posts holding the ramp up, and a wooden base holding the loop
-  for (const [x, y, z] of [[10.5, 7, -19], [9, 2.5, -15]]) { add(scene, new THREE.CylinderGeometry(0.18, 0.18, y - 0.3, 10), post, x, (y - 0.3) / 2, z); add(scene, new THREE.CylinderGeometry(0.6, 0.6, 0.15, 16), post, x, 0.075, z); }
-  const clip = add(scene, new THREE.BoxGeometry(1.6, 0.12, 3.2), post, TRACK.C.x, 0.06, TRACK.C.z); clip.rotation.y = Math.atan2(TRACK.d.x, TRACK.d.z);
+  // plastic stands holding it up, and a base under the loop
+  const stand = std('#ffbe0b', 0.4);
+  for (const [x, y, z] of [[10.5, 7, -19], [9, 2.6, -15]]) { add(scene, new THREE.CylinderGeometry(0.16, 0.16, y - 0.4, 12), stand, x, (y - 0.4) / 2, z); add(scene, new THREE.CylinderGeometry(0.6, 0.6, 0.15, 20), stand, x, 0.075, z); add(scene, new THREE.TorusGeometry(0.42, 0.08, 8, 20), stand, x, y - 0.38, z).rotation.x = Math.PI / 2; }
+  const clip = add(scene, new RoundedBoxGeometry(1.8, 0.18, 3.4, 2, 0.06), stand, TRACK.C.x, 0.09, TRACK.C.z); clip.rotation.y = Math.atan2(TRACK.d.x, TRACK.d.z);
 }
 
 // Floor clutter: blocks, ball, fire-truck style toy car, crayons, rings
