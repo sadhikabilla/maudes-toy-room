@@ -813,7 +813,9 @@ const TRACK = (() => {
   // a connect-together tube toy: see-through plastic tube sections snapped together with bright rings,
   // starting on the desk, swooping down, round a loop and out along the floor
   const cv = TRACK.curve, len = cv.getLength(), UPV = new THREE.Vector3(0, 1, 0);
-  const tubeMat = new THREE.MeshPhysicalMaterial({ color: '#cdeeff', roughness: 0.08, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, clearcoat: 1 });
+  // ribbed plastic pipe: a groove every quarter unit along its length, frosted and only a little see-through
+  const ribTex = canvasTex(64, 8, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#5a5a5a'); gr.addColorStop(0.25, '#ffffff'); gr.addColorStop(0.6, '#d0d0d0'); gr.addColorStop(1, '#5a5a5a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, [Math.round(len * 4), 1]);
+  const tubeMat = new THREE.MeshPhysicalMaterial({ color: '#7cc8f2', roughness: 0.3, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false, clearcoat: 0.8, clearcoatRoughness: 0.2, bumpMap: ribTex, bumpScale: 1.2, map: ribTex });
   const tube = add(scene, new THREE.TubeGeometry(cv, 500, 0.38, 20, false), tubeMat); tube.castShadow = false; tube.renderOrder = 2;
   const ringMats = ['#e63946', '#ffbe0b', '#3a86ff', '#2ecc71'].map(c => std(c, 0.35, { side: THREE.DoubleSide }));
   const segs = Math.round(len / 3.4); // longer tube sections between rings
